@@ -32,7 +32,7 @@ from livekit.agents import (
 from livekit.agents.voice import VoiceActivityVideoSampler
 from livekit.plugins import google
 
-from . import ar, ask, i18n, known_fixes, parts, quality, sound, summary, reviewer, safety, sources, speech_guard, timing, vision
+from . import ar, ask, i18n, known_fixes, parts, quality, router, sound, summary, reviewer, safety, sources, speech_guard, timing, vision
 from .audio_warmup import warm_up_resampler
 from .frames import FrameGrabber
 from .stills import StillPhotos
@@ -236,17 +236,38 @@ class Mechanic(Agent):
     @function_tool
     async def record_symptom(self, context: RunContext, symptom: str) -> str:
         """Record a symptom the user described or you observed."""
-        return await self._done(self.state.record_symptom(symptom))
+        return await self._done(self.state.record_symptom(symptom)) + self._plan_note()
 
     @function_tool
     async def record_history_answer(self, context: RunContext, question: str, answer: str) -> str:
         """Record the user's answer to a diagnostic history question."""
-        return await self._done(self.state.record_history_answer(question, answer))
+        return await self._done(self.state.record_history_answer(question, answer)) + self._plan_note()
 
     @function_tool
     async def record_test(self, context: RunContext, description: str, result: str) -> str:
         """Record a safe, reversible diagnostic test and what it showed."""
-        return await self._done(self.state.record_test(description, result))
+        return await self._done(self.state.record_test(description, result)) + self._plan_note()
+
+    @function_tool
+    async def plan_next_checks(self, context: RunContext) -> str:
+        """Which checks would move the diagnosis forward fastest for this problem (listening for a noise, the
+        label, the manual for an error code, a close-up for visible damage, a cheap safe test). Use it when unsure
+        what to check next."""
+        return self._plan_note().strip() or "Nothing to suggest: carry on with the current step or the gates' answer."
+
+    def _plan_note(self) -> str:
+        """The situation router's suggestions for the next checks, as a note for the model."""
+        try:
+            product = expert_products.load_all().get(self.state.expert_product_id) if self.state.expert_product_id else None
+            fixes = (known_fixes.lookup(known_fixes.store_path(SESSIONS_DIR), self.state.brand, self.state.model)
+                     if self.state.model_confirmed else [])
+            checks = router.plan(self.state, has_manual=manual_path(SESSIONS_DIR, self.state.session_id).exists(),
+                                 has_detector=bool(product and product.detector),
+                                 has_sound_model=bool(product and product.sound_model), has_known_fixes=bool(fixes))
+            return router.for_model(checks)
+        except Exception:  # suggestions must never break a tool
+            log.exception("router failed")
+            return ""
 
     @function_tool
     async def update_hypotheses(self, context: RunContext, causes: list[str], confidences: list[float]) -> str:
@@ -666,7 +687,7 @@ class Mechanic(Agent):
             req.question, ans.answer if ans else None, bool(ans and ans.confident)))
 
     def what_next(self, session: AgentSession) -> None:
-        session.generate_reply(instructions=ask.next_instructions(self.state.ui_state()))
+        session.generate_reply(instructions=ask.next_instructions(self.state.ui_state()) + self._plan_note())
 
     @function_tool
     @slow("read_label", "label")
