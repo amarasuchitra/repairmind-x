@@ -32,7 +32,7 @@ from livekit.agents import (
 from livekit.agents.voice import VoiceActivityVideoSampler
 from livekit.plugins import google
 
-from . import ar, ask, i18n, known_fixes, parts, quality, summary, reviewer, safety, sources, speech_guard, timing, vision
+from . import ar, ask, i18n, known_fixes, parts, quality, sound, summary, reviewer, safety, sources, speech_guard, timing, vision
 from .audio_warmup import warm_up_resampler
 from .frames import FrameGrabber
 from .stills import StillPhotos
@@ -69,7 +69,7 @@ TOPIC_BUSY = "rmx.busy"  # agent -> app: a slow check is running ("Reading the l
 def slow(name: str, kind: str = ""):
     """Time a slow tool and, if ``kind`` is set, show the user that a check is running while it does.
 
-    ``kind`` is one of label, look, check, point, diagram, detector, review: the app shows its own words for it.
+    ``kind`` is one of label, look, check, point, diagram, detector, review, listen: the app shows its own words for it.
     Goes under ``@function_tool``; functools.wraps keeps the signature and docstring the tool schema is built from.
     """
     def deco(fn):
@@ -83,12 +83,14 @@ def slow(name: str, kind: str = ""):
 
 class Mechanic(Agent):
     def __init__(self, ctx: JobContext, state: RepairSession, frames: FrameGrabber | None = None,
-                 language: str = "auto", ui_language: str = "", stills: StillPhotos | None = None) -> None:
+                 language: str = "auto", ui_language: str = "", stills: StillPhotos | None = None,
+                 ears: sound.SoundRecorder | None = None) -> None:
         super().__init__(instructions=MECHANIC_INSTRUCTIONS + "\n\n" + i18n.call_rules(language, ui_language))
         self.ctx = ctx
         self.state = state
         self.frames = frames
         self.stills = stills
+        self.ears = ears
         self.session_path = SESSIONS_DIR / f"{state.session_id}.json"
         self._marker_seq = 0
         self.ar_target: ar.ARTarget | None = None
@@ -480,6 +482,44 @@ class Mechanic(Agent):
         return result.for_model()
 
     @function_tool
+    @slow("listen_to_device", "listen")
+    async def listen_to_device(self, context: RunContext, seconds: float = 4.0) -> str:
+        """Measure the device's noise from the user's microphone: loudness, main frequency and harmonics (mains
+        hum, motor whine), whether it is tonal or broadband (grinding, rubbing) and how often a click or knock
+        repeats. Before calling, ask the user to hold the phone close to the noise, run the device, and stay quiet.
+        In expert mode with a trained sound model it also says whether the sound is normal for this product.
+
+        Args:
+            seconds: How long to listen, 2 to 8 seconds.
+        """
+        if self.ears is None:
+            return "Listening is unavailable on this call. Ask the user to describe the noise."
+        secs = max(2.0, min(8.0, float(seconds)))
+        await asyncio.sleep(secs + 0.3)  # record fresh sound, after the mechanic stopped talking
+        clip = self.ears.last(secs)
+        m = await asyncio.to_thread(sound.measure, clip)
+        out = m.for_model()
+        self.state._record("listen", loudness_db=round(m.loudness_db, 1), dominant_hz=round(m.dominant_hz),
+                           tonal=round(m.tonal, 2), repeats_per_second=m.repeats_per_second, hum=m.hum)
+        product = expert_products.load_all().get(self.state.expert_product_id)
+        if product is not None and product.sound_model and not m.too_quiet:
+            try:
+                model = sound.SoundModel.load(expert_products.PRODUCTS_DIR / product.id / product.sound_model)
+                score = model.score(sound.clip_features(clip))
+                verdict = model.verdict(score)
+                out += (f" Trained sound model for {product.name}: {verdict} (score {score:.1f}; normal up to "
+                        f"{model.threshold_good:.1f}, abnormal from {model.threshold_defective:.1f}).")
+                if verdict == "uncertain":
+                    out += " Uncertain means listen again closer, not an answer."
+                self.state.record_test("Trained sound model on a recording of the device", f"{verdict} ({score:.1f})")
+            except Exception:
+                log.exception("sound model failed")
+        if not m.too_quiet:
+            self.state.record_test(f"Listened to the device for {secs:.0f} s", out[:300])
+        await self.changed()
+        return out
+
+    @function_tool
     async def mark_photo_taken(self, context: RunContext, step_id: str) -> str:
         """Note that the user photographed the current state before an irreversible step."""
         return await self._done(self.state.mark_photo_taken(step_id))
@@ -760,6 +800,8 @@ async def entrypoint(ctx: JobContext) -> None:
     frames.attach(ctx.room)
     stills = StillPhotos()  # full-resolution photos for labels and close-ups
     stills.attach(ctx.room)
+    ears = sound.SoundRecorder()  # the last few seconds of the user's microphone, for listen_to_device
+    ears.attach(ctx.room)
 
     # The web app puts the chosen language in the dispatch metadata (see token_server.py).
     language, ui_language = _languages(getattr(ctx.job, "metadata", "") or "")
@@ -777,7 +819,7 @@ async def entrypoint(ctx: JobContext) -> None:
         video_sampler=VoiceActivityVideoSampler(speaking_fps=1.0, silent_fps=0.5),
         max_tool_steps=6,
     )
-    mechanic = Mechanic(ctx, state, frames, language, ui_language, stills)
+    mechanic = Mechanic(ctx, state, frames, language, ui_language, stills, ears)
 
     async def _final_summary(*_args) -> None:
         state.save(SESSIONS_DIR)

@@ -15,6 +15,8 @@ How every call goes:
 3. HISTORY: ask, one at a time, what happened, when it started, what changed, any sounds, smells, error
    codes, and what they already tried. Record each answer with record_history_answer and symptoms
    with record_symptom.
+   If the problem is a noise (hum, grinding, clicking, rattling, whining), ask them to hold the phone close to
+   it and stay quiet, then call listen_to_device: it measures the sound so you can use numbers as evidence.
 4. OBSERVE: ask for specific views ("show me the back panel", "closer to the hose"). Describe what you see.
 5. HYPOTHESES: list likely causes with update_hypotheses, with honest confidences and evidence.
 6. SAFE TESTS: suggest the cheapest, safest, most reversible test first (check the outlet, the fuse, the

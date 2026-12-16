@@ -210,6 +210,7 @@ export const en = {
   "call.busy.diagram": "Labelling the parts…",
   "call.busy.detector": "Running the defect check…",
   "call.busy.review": "Getting a second opinion on this step…",
+  "call.busy.listen": "Listening to the device. Stay quiet a moment…",
   "call.ptt": "Push-to-talk",
   "call.ptt.on": "Push-to-talk on: hold the button (or Space) to talk",
   "call.ptt.off": "Push-to-talk off: the mic is open",

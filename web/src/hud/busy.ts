@@ -6,9 +6,9 @@
  * so a few seconds of quiet from the mechanic don't look like a frozen call.
  */
 
-export type BusyKind = "label" | "look" | "check" | "point" | "diagram" | "detector" | "review";
+export type BusyKind = "label" | "look" | "check" | "point" | "diagram" | "detector" | "review" | "listen";
 
-export const BUSY_KINDS: BusyKind[] = ["label", "look", "check", "point", "diagram", "detector", "review"];
+export const BUSY_KINDS: BusyKind[] = ["label", "look", "check", "point", "diagram", "detector", "review", "listen"];
 
 /** A check that never reports back (agent restarted, message lost) stops showing after this long. */
 export const BUSY_MAX_MS = 40_000;
