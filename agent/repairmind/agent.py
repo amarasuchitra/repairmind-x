@@ -6,16 +6,19 @@ Run:  python -m repairmind.agent dev
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import logging
 import os
 import re
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
 from livekit.agents import (
     Agent,
     ConversationItemAddedEvent,
+    MetricsCollectedEvent,
     AgentServer,
     AgentSession,
     JobContext,
@@ -28,7 +31,7 @@ from livekit.agents import (
 from livekit.agents.voice import VoiceActivityVideoSampler
 from livekit.plugins import google
 
-from . import ar, ask, i18n, known_fixes, parts, summary, reviewer, safety, sources, speech_guard, vision
+from . import ar, ask, i18n, known_fixes, parts, summary, reviewer, safety, sources, speech_guard, timing, vision
 from .audio_warmup import warm_up_resampler
 from .frames import FrameGrabber
 from .manuals import ManualIndex, manual_path
@@ -56,6 +59,22 @@ TOPIC_ASK = "rmx.ask"  # app -> agent: circle to ask, "what next?"
 TOPIC_DIAGRAM = "rmx.diagram"  # agent -> app: labelled diagram on a still
 TOPIC_NOTES = "rmx.notes"  # agent -> app: the call notes so far
 TOPIC_PARTS = "rmx.parts"  # agent -> app: shopping searches for parts
+TOPIC_BUSY = "rmx.busy"  # agent -> app: a slow check is running ("Reading the label, hold steady")
+
+
+def slow(name: str, kind: str = ""):
+    """Time a slow tool and, if ``kind`` is set, show the user that a check is running while it does.
+
+    ``kind`` is one of label, look, check, point, diagram, detector, review: the app shows its own words for it.
+    Goes under ``@function_tool``; functools.wraps keeps the signature and docstring the tool schema is built from.
+    """
+    def deco(fn):
+        @functools.wraps(fn)
+        async def wrapper(self, *args, **kwargs):
+            async with self._slow(name, kind):
+                return await fn(self, *args, **kwargs)
+        return wrapper
+    return deco
 
 
 class Mechanic(Agent):
@@ -76,6 +95,18 @@ class Mechanic(Agent):
         return ManualIndex.load(path) if path.exists() else None
 
     # ----------------------------------------------------------------- helpers
+    @asynccontextmanager
+    async def _slow(self, name: str, kind: str = ""):
+        """Times a stage into the session's timings and shows a "checking" status while it runs."""
+        if kind:
+            await self.publish(TOPIC_BUSY, {"id": name, "kind": kind, "busy": True})
+        try:
+            with timing.stage(self.state.timings, name) as st:
+                yield st
+        finally:
+            if kind:
+                await self.publish(TOPIC_BUSY, {"id": name, "kind": kind, "busy": False})
+
     async def publish(self, topic: str, payload: dict) -> None:
         try:
             await self.ctx.room.local_participant.send_text(json.dumps(payload), topic=topic)
@@ -205,6 +236,7 @@ class Mechanic(Agent):
 
     # ---------------------------------------------------------------- sources
     @function_tool
+    @slow("find_repair_guide")
     async def find_repair_guide(self, context: RunContext, query: str) -> str:
         """Search iFixit for repair guides. Use brand, model and the repair, e.g. "Bosch WAN28 drain pump"."""
         try:
@@ -216,6 +248,7 @@ class Mechanic(Agent):
         return json.dumps(results)
 
     @function_tool
+    @slow("get_guide_steps")
     async def get_guide_steps(self, context: RunContext, guide_id: int) -> str:
         """Fetch the steps, tools and cautions of one iFixit guide. Check it matches the exact model."""
         try:
@@ -263,9 +296,12 @@ class Mechanic(Agent):
             return "BLOCKED (bad_source_kind). Use procedure, ifixit, manual, label or general_safe."
         key = self.state._key(text)
         if self.state.needs_review(text, source_kind) and self.state.reviews.get(key, {}).get("status") != "approve":
-            frame = self.frames.jpeg_b64() if self.frames else None
-            result = await reviewer.review_step(self.state, text, source_kind, source_ref, source_excerpt,
-                                                expected_result, [frame] if frame else None)
+            async with self._slow("safety_review", "review") as st:
+                frame = await self.frames.jpeg_b64_async() if self.frames else None
+                result = await reviewer.review_step(self.state, text, source_kind, source_ref, source_excerpt,
+                                                    expected_result, [frame] if frame else None)
+                st.note(verdict=result.status)
+                st.ok = result.status != "unavailable"
             self.state.record_review(text, result.status, result.reason)
         gate = self.state.propose_step(text, source_kind, source_ref, expected_result)  # type: ignore[arg-type]
         if gate.allowed and source_kind == "procedure":
@@ -325,13 +361,14 @@ class Mechanic(Agent):
         return "\n".join(lines)
 
     @function_tool
+    @slow("run_defect_detector", "detector")
     async def run_defect_detector(self, context: RunContext) -> str:
         """Expert mode only: run this product's trained defect detector on the current full-resolution frame.
         Ask the user to frame the part clearly in good light first. 'uncertain' means get another view."""
         product = expert_products.load_all().get(self.state.expert_product_id)
         if product is None:
             return "Not in expert mode, so there is no trained detector. Rely on what you see."
-        frame = self.frames.jpeg_b64(max_side=1280) if self.frames else None
+        frame = await self.frames.jpeg_b64_async(max_side=1280) if self.frames else None
         if frame is None:
             return "No camera frame yet."
         import base64
@@ -377,6 +414,7 @@ class Mechanic(Agent):
         return await self._done(self.state.report_step_result(step_id, verified_by, passed, observation))  # type: ignore[arg-type]
 
     @function_tool
+    @slow("point_at", "point")
     async def point_at(self, context: RunContext, description: str, label: str, action: str = "",
                        approx_x: float = -1.0, approx_y: float = -1.0) -> str:
         """Point at a part on the user's camera. The app draws a box, label and optional motion arrow that
@@ -392,7 +430,7 @@ class Mechanic(Agent):
         """
         clamp = lambda v: max(0.0, min(1.0, float(v)))  # noqa: E731
         action, step_id, note = ar.gate_action(self.state, action)
-        frame = self.frames.jpeg_b64(max_side=960) if self.frames else None
+        frame = await self.frames.jpeg_b64_async(max_side=960) if self.frames else None
         loc = await vision.locate(frame, description) if frame else None
         if loc is not None and loc.found:
             marker = {"x": clamp(loc.x_center), "y": clamp(loc.y_center), "w": clamp(loc.width),
@@ -415,13 +453,14 @@ class Mechanic(Agent):
             return ("Marker shown on the live view and following the part. Tell the user to look at it." + note)
         return "Marker shown on a still picture. Tell the user to look at it, and say it's approximate." + note
 
+    @slow("ar_refind")
     async def refind_marker(self, marker_id: int) -> None:
         """The app lost the part on the live view: locate it again on a fresh frame (rate-limited)."""
         t = self.ar_target
         if t is None or t.marker_id != marker_id or not t.may_refind() or self.frames is None:
             return
         t.note_refind()
-        frame = self.frames.jpeg_b64(max_side=960)
+        frame = await self.frames.jpeg_b64_async(max_side=960)
         loc = await vision.locate(frame, t.description) if frame else None
         if loc is None or not loc.found:
             return  # the app keeps saying "lost"; the user is asked to point the camera back
@@ -439,6 +478,7 @@ class Mechanic(Agent):
         })
 
     @function_tool
+    @slow("draw_diagram", "diagram")
     async def draw_diagram(self, context: RunContext, title: str, parts: list[str], labels: list[str]) -> str:
         """Teach mode: label several parts on a still of the camera, numbered, so you can explain how
         something works or what the parts are. Use it when the user asks "what's in here?" or "explain this".
@@ -452,7 +492,7 @@ class Mechanic(Agent):
         if n == 0:
             return "Give at least one part and its label."
         parts, labels = [p[:200] for p in parts[:n]], [lb[:40] for lb in labels[:n]]
-        frame = self.frames.jpeg_b64(max_side=1280) if self.frames else None
+        frame = await self.frames.jpeg_b64_async(max_side=1280) if self.frames else None
         if frame is None:
             return "No camera frame yet."
         locs = await vision.locate_many(frame, parts)
@@ -465,11 +505,12 @@ class Mechanic(Agent):
                                                "items": items})
         return ask.diagram_result(labels, boxes)
 
+    @slow("circle_ask", "look")
     async def answer_circle(self, req: ask.AskRequest, session: AgentSession) -> None:
         """The user circled something on the live video: mark it, look closely, and let the mechanic answer."""
         assert req.box is not None
         b = req.box
-        frame = self.frames.jpeg_b64(max_side=960) if self.frames else None
+        frame = await self.frames.jpeg_b64_async(max_side=960) if self.frames else None
         self._marker_seq += 1
         marker = {"x": b.x, "y": b.y, "w": b.w, "h": b.h, "label": "your circle", "precise": bool(frame),
                   "id": self._marker_seq, "action": "", "step_id": ""}
@@ -479,7 +520,7 @@ class Mechanic(Agent):
         await self.publish(TOPIC_MARKER, marker)
         close = req.image_b64
         if not close:
-            full = self.frames.jpeg_b64(max_side=2048) if self.frames else None
+            full = await self.frames.jpeg_b64_async(max_side=2048) if self.frames else None
             close = ask.crop_b64(full, b) if full else ""
         ans = await vision.ask(close, ask.vision_question(req.question, self.state.device), quick=True) if close else None
         self.state._record("circle_ask", question=req.question, answer=ans.answer if ans else "")
@@ -491,10 +532,11 @@ class Mechanic(Agent):
         session.generate_reply(instructions=ask.next_instructions(self.state.ui_state()))
 
     @function_tool
+    @slow("read_label", "label")
     async def read_label(self, context: RunContext) -> str:
         """Read the brand and exact model from the rating label in the current full-resolution frame.
         Ask the user to hold the camera close and steady on the label first."""
-        frame = self.frames.jpeg_b64(max_side=1600) if self.frames else None
+        frame = await self.frames.jpeg_b64_async(max_side=1600) if self.frames else None
         if frame is None:
             return "No camera frame yet. Ask the user to point the camera at the label."
         reading = await vision.read_label(frame)
@@ -510,9 +552,10 @@ class Mechanic(Agent):
         return f"Label reads: {reading.brand} {reading.model}. Read it back to the user to confirm. " + out
 
     @function_tool
+    @slow("look_closer", "look")
     async def look_closer(self, context: RunContext, question: str) -> str:
         """Ask a specific question about the current full-resolution frame, e.g. "is the ribbon cable fully seated?"."""
-        frame = self.frames.jpeg_b64(max_side=1600) if self.frames else None
+        frame = await self.frames.jpeg_b64_async(max_side=1600) if self.frames else None
         if frame is None:
             return "No camera frame yet."
         ans = await vision.ask(frame, question)
@@ -521,6 +564,7 @@ class Mechanic(Agent):
         return ans.answer if ans.confident else f"Unsure: {ans.answer}. {ans.advice_if_unsure}"
 
     @function_tool
+    @slow("check_step_on_camera", "check")
     async def check_step_on_camera(self, context: RunContext, step_id: str) -> str:
         """Check the active step on two full-resolution frames. Required for risky and irreversible steps.
         Ask the user to hold the camera steady on the area first."""
@@ -630,6 +674,8 @@ async def entrypoint(ctx: JobContext) -> None:
     mechanic = Mechanic(ctx, state, frames, language, ui_language)
 
     async def _final_summary(*_args) -> None:
+        state.save(SESSIONS_DIR)
+        await asyncio.to_thread(timing.write_report, SESSIONS_DIR, state.session_id, state.timings)
         await mechanic.summary.flush()  # the summary is ready the moment the call ends
         try:
             if await asyncio.to_thread(known_fixes.record, known_fixes.store_path(SESSIONS_DIR), state):
@@ -674,6 +720,20 @@ async def entrypoint(ctx: JobContext) -> None:
         asyncio.create_task(handle())
 
     ctx.room.register_text_stream_handler(TOPIC_ASK, _on_ask)
+
+    # The voice model's own speed: time to first audio and length of every reply, next to the tool timings.
+    @session.on("metrics_collected")
+    def _on_metrics(ev: MetricsCollectedEvent) -> None:
+        m = ev.metrics
+        if getattr(m, "type", "") != "realtime_model_metrics":
+            return
+        try:
+            if m.ttft is not None and m.ttft >= 0:
+                timing.record(state.timings, "voice_first_audio", m.ttft * 1000, not m.cancelled)
+            timing.record(state.timings, "voice_reply", m.duration * 1000, not m.cancelled,
+                          tokens_out=m.output_tokens)
+        except Exception:
+            log.exception("voice metrics failed")
 
     # Safety net that doesn't depend on the model noticing: scan every final user transcript.
     @session.on("user_input_transcribed")

@@ -69,9 +69,14 @@ class FrameGrabber:
         )
         return base64.b64encode(images.encode(frame, opts)).decode()
 
+    async def jpeg_b64_async(self, max_side: int = 1280, quality: int = 85) -> str | None:
+        """Same as jpeg_b64, encoded on a worker thread. Encoding a 720p frame takes about 40 ms, which on the
+        event loop would stall the call's audio for that long; use this from any async code."""
+        return await asyncio.to_thread(self.jpeg_b64, max_side, quality)
+
     async def two_frames(self, gap: float = 0.8, max_side: int = 1280) -> list[str]:
         """Two full frames about `gap` seconds apart, for checks that must agree twice."""
-        first = self.jpeg_b64(max_side)
+        first = await self.jpeg_b64_async(max_side)
         if first is None:
             return []
         seen = self._at
@@ -80,5 +85,5 @@ class FrameGrabber:
             if self._at > seen:
                 break
             await asyncio.sleep(0.1)
-        second = self.jpeg_b64(max_side)
+        second = await self.jpeg_b64_async(max_side)
         return [first, second] if second and self._at > seen else [first]

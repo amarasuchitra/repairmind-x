@@ -89,6 +89,20 @@ WebXR is deliberately not used. An immersive AR session takes over the camera, s
 mechanic would stop and it could no longer watch what the user is doing. That is not acceptable for
 a safety-checked repair. Tracking runs on the normal camera stream instead, so it works on any phone browser.
 
+## Live-call speed
+
+The voice answers in about a second; the slow parts of a call are the close-up checks. These are now timed,
+run side by side where they can, and kept to short limits during a call.
+
+| Part | Where | What it does |
+|---|---|---|
+| Timing | `agent/repairmind/timing.py` | Every slow stage (label reading, pointing, step checks, the safety second opinion, guide lookups, the voice model's time to first audio) is timed into the session's `timings`. When the call ends, `sessions/<id>.timings.json` holds count, median, 95th percentile, slowest and failures per stage, and the same table is logged. |
+| Step checks side by side | `vision.check_step` | The two frames are judged at the same time instead of one after the other, so the user holds still for one model call, not two. Both must still agree. |
+| Reused connections | `checker._gemini_client`, `checker._anthropic_client` | One API client per key is kept, so each check no longer pays a new connection and TLS handshake. |
+| Live-call limits | `checker.LIVE_MAX_SECONDS` | During a call a check gives up after 12 s (vision), 8 s (quick answers) or 30 s (safety second opinion) across all retries and backups, instead of 45 to 60 s. Giving up still blocks risky steps (fails closed); the mechanic says so and uses another way. Override with `RMX_LIVE_VISION_MAX_SECONDS`, `RMX_LIVE_QUICK_MAX_SECONDS`, `RMX_LIVE_REVIEW_MAX_SECONDS`. |
+| "Checking" status | `rmx.busy`, `web/src/hud/busy.ts` | While a slow check runs, the dock says what it is doing ("Checking that step on camera. Hold still…"), and the mechanic is told to say a few words before it starts. |
+| Smoother audio | `FrameGrabber.jpeg_b64_async` | Camera frames are JPEG-encoded on a worker thread (about 40 ms each), so encoding no longer stalls the call's audio. |
+
 ## Interface
 
 ![Intro](docs/screenshots/v2-intro.gif)

@@ -82,7 +82,7 @@ async def review_step(state: RepairSession, step_text: str, source_kind: str, so
                                                          "Gemini reviewer, or ANTHROPIC_API_KEY).")
     evidence = _evidence(state, step_text, source_kind, source_ref, source_excerpt, expected_result)
     res = await checker.parse(REVIEWER_SYSTEM, (frames_jpeg_b64 or [])[:2], evidence, Review, "review",
-                              effort="high")
+                              effort="high", live=True)
     if res.refused:
         # A refused review is a strong signal: don't route around it, escalate.
         return ReviewResult(status="escalate", reason="The reviewer declined to assess this step.")

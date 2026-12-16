@@ -72,6 +72,8 @@ class Result:
     refused: bool = False
     error: str = ""
     model: str = ""  # which model answered (or was tried last)
+    seconds: float = 0.0  # wall time of the whole call, retries and backups included
+    tries: int = 0  # attempts made, the successful one included
 
 
 # ---- retries and backup models ------------------------------------------------------------------------------
@@ -97,9 +99,48 @@ BUDGET = {"review": 1.5, "vision": 1.5, "design": 2.0, "translate": 2.0, "guide"
 MAX_SECONDS = {"review": 60.0, "vision": 45.0, "design": float(os.getenv("RMX_DESIGN_MAX_SECONDS", "240")), "translate": 90.0,
                # the assistant is a conversation: a reply that takes minutes is no reply
                "guide": float(os.getenv("RMX_GUIDE_MAX_SECONDS", "75")), "quick": 25.0}
+# During a live call the user is standing there holding the camera: a check that takes 45 s is no check. These caps
+# apply when a live-call helper passes ``live=True``; the same purposes outside a call keep the limits above. The
+# safety second opinion gets longer, because a strong model at high effort needs it, and it fails closed anyway.
+LIVE_MAX_SECONDS = {"vision": float(os.getenv("RMX_LIVE_VISION_MAX_SECONDS", "12")),
+                    "quick": float(os.getenv("RMX_LIVE_QUICK_MAX_SECONDS", "8")),
+                    "review": float(os.getenv("RMX_LIVE_REVIEW_MAX_SECONDS", "30"))}
+# Per-request timeout during a live call, so one slow attempt leaves time for a retry or a backup model.
+LIVE_TIMEOUT = {"vision": 6.0, "quick": 4.0, "review": 20.0}
 
 
 _sleep = asyncio.sleep
+MIN_LEFT = 3.0  # don't start an attempt with less time than this left in the budget
+
+
+# ---- reused API clients ----------------------------------------------------------------------------------------
+#
+# A new client per call means a new connection pool, so every check paid a fresh TCP and TLS handshake (a few hundred
+# ms on a phone hotspot or a far-away region). One client per key is kept and reused; the timeout goes per request.
+
+_clients: dict[tuple, object] = {}
+
+
+def _anthropic_client():
+    import anthropic
+
+    key = ("anthropic", anthropic.AsyncAnthropic, os.getenv("ANTHROPIC_API_KEY", ""), os.getenv("ANTHROPIC_AUTH_TOKEN", ""),
+           os.getenv("ANTHROPIC_BASE_URL", ""))
+    client = _clients.get(key)
+    if client is None:
+        # retries are done in parse(), across models, so the SDK's own are off
+        client = _clients[key] = anthropic.AsyncAnthropic(max_retries=0)
+    return client
+
+
+def _gemini_client():
+    from google import genai
+
+    key = ("gemini", genai.Client, _google_key())
+    client = _clients.get(key)
+    if client is None:
+        client = _clients[key] = genai.Client(api_key=_google_key())
+    return client
 
 
 class _Failure(Exception):
@@ -185,22 +226,26 @@ def _explain(tried: list[tuple[Provider, str, _Failure]], elapsed: float) -> str
 
 
 async def parse(system: str, frames_b64: list[str], text: str, schema: type[BaseModel], purpose: Purpose,
-                effort: str = "medium", timeout: float = 30.0, max_tokens: int = 4000) -> Result:
+                effort: str = "medium", timeout: float = 30.0, max_tokens: int = 4000, live: bool = False) -> Result:
     """One structured answer from the configured provider, with retries and backup models.
 
     Never raises: failures come back as a plain-language error. A refusal is final and is not retried on
     another model (the gates treat a refusal as "no", so shopping for a yes would defeat them).
+    ``live=True`` (a check during a call) uses the short live-call limits.
     """
     p = provider()
     if p is None:
         return Result(None, error="No checking model configured (set GOOGLE_API_KEY or ANTHROPIC_API_KEY).")
     start = time.monotonic()
     budget = min(timeout * BUDGET.get(purpose, 2.0), MAX_SECONDS.get(purpose, 240.0))
+    if live and purpose in LIVE_MAX_SECONDS:
+        timeout = min(timeout, LIVE_TIMEOUT[purpose])
+        budget = LIVE_MAX_SECONDS[purpose]
     tried: list[tuple[Provider, str, _Failure]] = []
     for prov, model in _chain(p, purpose):
         for attempt in range(ATTEMPTS_PER_MODEL):
             left = budget - (time.monotonic() - start)
-            if left < 3:
+            if left < MIN_LEFT:
                 break
             try:
                 if prov == "anthropic":
@@ -209,6 +254,8 @@ async def parse(system: str, frames_b64: list[str], text: str, schema: type[Base
                 else:
                     res = await _gemini(system, frames_b64, text, schema, min(timeout, left), model)
                 res.model = model
+                res.seconds = time.monotonic() - start
+                res.tries = len(tried) + 1
                 if tried:
                     log.info("%s answered after %d failed tries", model, len(tried))
                 return res
@@ -220,29 +267,26 @@ async def parse(system: str, frames_b64: list[str], text: str, schema: type[Base
                     break
                 if attempt + 1 < ATTEMPTS_PER_MODEL:
                     pause = min(8.0, 1.0 * 2 ** attempt) * (0.5 + random.random())
-                    if budget - (time.monotonic() - start) - pause < 3:
+                    if budget - (time.monotonic() - start) - pause < MIN_LEFT:
                         break
                     await _sleep(pause)
-        if budget - (time.monotonic() - start) < 3:
+        if budget - (time.monotonic() - start) < MIN_LEFT:
             break
+    elapsed = time.monotonic() - start
     if not tried:
-        return Result(None, error=f"{_label(p)} check failed: no time left to try")
-    return Result(None, error=_explain(tried, time.monotonic() - start), model=tried[-1][1])
+        return Result(None, error=f"{_label(p)} check failed: no time left to try", seconds=elapsed)
+    return Result(None, error=_explain(tried, elapsed), model=tried[-1][1], seconds=elapsed, tries=len(tried))
 
 
 async def _anthropic(system: str, frames_b64: list[str], text: str, schema: type[BaseModel], purpose: Purpose,
                      effort: str, timeout: float, max_tokens: int = 4000, model: str = "") -> Result:
-    import anthropic
-
     content: list[dict] = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": f}}
                            for f in frames_b64]
     content.append({"type": "text", "text": text})
-    # retries are done above, across models, so the SDK's own are off
-    client = anthropic.AsyncAnthropic(timeout=timeout, max_retries=0)
-    resp = await client.messages.parse(
+    resp = await _anthropic_client().messages.parse(
         model=model or ANTHROPIC_MODEL[purpose], max_tokens=max_tokens, system=system,
         output_config={"effort": effort}, messages=[{"role": "user", "content": content}],
-        output_format=schema,
+        output_format=schema, timeout=timeout,
     )
     if resp.stop_reason == "refusal":
         return Result(None, refused=True)
@@ -253,11 +297,9 @@ async def _anthropic(system: str, frames_b64: list[str], text: str, schema: type
 
 async def _gemini(system: str, frames_b64: list[str], text: str, schema: type[BaseModel], timeout: float,
                   model: str = "") -> Result:
-    from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=_google_key(),
-                          http_options=types.HttpOptions(timeout=int(timeout * 1000)))
+    client = _gemini_client()
     parts = [types.Part.from_bytes(data=base64.b64decode(f), mime_type="image/jpeg") for f in frames_b64]
     parts.append(types.Part.from_text(text=text))
     resp = await asyncio.wait_for(client.aio.models.generate_content(
@@ -266,6 +308,7 @@ async def _gemini(system: str, frames_b64: list[str], text: str, schema: type[Ba
         config=types.GenerateContentConfig(
             system_instruction=system, temperature=0.1,
             response_mime_type="application/json", response_schema=schema,
+            http_options=types.HttpOptions(timeout=int(timeout * 1000)),
         ),
     ), timeout=timeout + 5)
     blocked = getattr(getattr(resp, "prompt_feedback", None), "block_reason", None)

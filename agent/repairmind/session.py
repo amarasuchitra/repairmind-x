@@ -114,6 +114,7 @@ class RepairSession:
     escalated: bool = False
     escalation_reason: str = ""
     log: list[dict] = field(default_factory=list)
+    timings: list[dict] = field(default_factory=list)  # how long each slow stage took; see timing.py
 
     # ------------------------------------------------------------------ utils
     @property
