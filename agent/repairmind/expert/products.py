@@ -74,7 +74,7 @@ class Procedure(BaseModel):
 
 
 class Detector(BaseModel):
-    backend: Literal["anomalib", "resnet_ae"]
+    backend: Literal["anomalib", "resnet_ae", "patchcore"]
     weights: str
     threshold_good: float = Field(description="score at or below = good")
     threshold_defective: float = Field(description="score at or above = defective; between = uncertain")
@@ -91,6 +91,8 @@ class Product(BaseModel):
     model_url: str = ""
     parts: list[Part] = Field(default_factory=list)
     detector: Detector | None = None
+    # Folder (relative to the product folder) with a trained normal-sound model from scripts/train_sound.py.
+    sound_model: str = ""
     procedures: list[Procedure] = Field(default_factory=list)
 
     def matches(self, brand: str, model: str) -> bool:

@@ -56,6 +56,7 @@ export const TOPIC_ASK = "rmx.ask"; // client -> agent: {kind: "circle", box, qu
 export const TOPIC_DIAGRAM = "rmx.diagram";
 export const TOPIC_NOTES = "rmx.notes"; // agent -> app: {notes: [{at, text}]}
 export const TOPIC_PARTS = "rmx.parts"; // agent -> app: {parts: PartSearch[]}
+export const TOPIC_BUSY = "rmx.busy"; // agent -> app: {id, kind, busy} while a slow check runs
 
 export interface PartSearch {
   part: string;

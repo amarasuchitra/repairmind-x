@@ -1,0 +1,74 @@
+{
+  "what": "PatchCore (plain PyTorch, scripts/train_patchcore.py) on VisA PCB1-4, CC BY 4.0. 256 px input, Wide ResNet-50 layer 2+3 features, 256 random patches per training image, 1% coreset. Hold-out test images split in half: one half picks thresholds, the other half is reported here.",
+  "machine": "4 vCPU cloud container, CPU only",
+  "categories": {
+    "pcb1": {
+      "source": "VisA pcb1 (CC BY 4.0, Amazon Science)",
+      "test_images": {
+        "good": 50,
+        "defective": 50
+      },
+      "image_auroc_test": 0.946,
+      "image_auroc_val": 0.8848,
+      "cpu_seconds_per_image_p50": 0.215,
+      "cpu_seconds_per_image_p95": 0.259,
+      "single_threshold_on_test": {
+        "threshold": 19.4311,
+        "good_passed_pct": 76.0,
+        "defects_caught_pct": 96.0
+      },
+      "two_thresholds": "NOT SEPARABLE at 99% coverage on each side: the detector must not give verdicts on its own for this category; use it only as a hint, or collect more data."
+    },
+    "pcb2": {
+      "source": "VisA pcb2 (CC BY 4.0, Amazon Science)",
+      "test_images": {
+        "good": 50,
+        "defective": 50
+      },
+      "image_auroc_test": 0.9092,
+      "image_auroc_val": 0.9116,
+      "cpu_seconds_per_image_p50": 0.209,
+      "cpu_seconds_per_image_p95": 0.264,
+      "single_threshold_on_test": {
+        "threshold": 18.2367,
+        "good_passed_pct": 78.0,
+        "defects_caught_pct": 86.0
+      },
+      "two_thresholds": "NOT SEPARABLE at 99% coverage on each side: the detector must not give verdicts on its own for this category; use it only as a hint, or collect more data."
+    },
+    "pcb3": {
+      "source": "VisA pcb3 (CC BY 4.0, Amazon Science)",
+      "test_images": {
+        "good": 51,
+        "defective": 50
+      },
+      "image_auroc_test": 0.9235,
+      "image_auroc_val": 0.946,
+      "cpu_seconds_per_image_p50": 0.189,
+      "cpu_seconds_per_image_p95": 0.239,
+      "single_threshold_on_test": {
+        "threshold": 19.5247,
+        "good_passed_pct": 72.5,
+        "defects_caught_pct": 88.0
+      },
+      "two_thresholds": "NOT SEPARABLE at 99% coverage on each side: the detector must not give verdicts on its own for this category; use it only as a hint, or collect more data."
+    },
+    "pcb4": {
+      "source": "VisA pcb4 (CC BY 4.0, Amazon Science)",
+      "test_images": {
+        "good": 51,
+        "defective": 50
+      },
+      "image_auroc_test": 0.9902,
+      "image_auroc_val": 0.982,
+      "cpu_seconds_per_image_p50": 0.22,
+      "cpu_seconds_per_image_p95": 0.254,
+      "single_threshold_on_test": {
+        "threshold": 18.1184,
+        "good_passed_pct": 92.2,
+        "defects_caught_pct": 98.0
+      },
+      "two_thresholds": "NOT SEPARABLE at 99% coverage on each side: the detector must not give verdicts on its own for this category; use it only as a hint, or collect more data."
+    }
+  }
+}

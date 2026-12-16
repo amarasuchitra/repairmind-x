@@ -9,6 +9,8 @@ thresholds from its own validation set:
 
 Backends:
 - ``anomalib``: PatchCore / EfficientAD models exported by ``scripts/train_detector.py``. Recommended.
+- ``patchcore``: PatchCore in plain PyTorch (``expert/patchcore.py``, ``scripts/train_patchcore.py``); needs only
+  torch, torchvision and Wide ResNet-50 ImageNet weights.
 - ``resnet_ae``: the original project's ResNet-50 classifier + convolutional autoencoder, kept so its
   trained weights can still be used.
 
@@ -172,6 +174,10 @@ def _backend(product_id: str, product_dir: str, cfg_json: str) -> Backend:
         raise FileNotFoundError(f"{path} is a Git LFS pointer, not the real weights (run git lfs pull)")
     if cfg.backend == "anomalib":
         return AnomalibBackend(path, cfg.image_size)
+    if cfg.backend == "patchcore":
+        from .patchcore import PatchCoreBackend  # plain PyTorch, no Anomalib needed
+
+        return PatchCoreBackend(path, cfg.image_size)
     return ResNetAEBackend(path, cfg.image_size)
 
 

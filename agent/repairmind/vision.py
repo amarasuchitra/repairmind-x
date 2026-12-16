@@ -12,6 +12,7 @@ better view. When no vision model is configured, every check returns "unavailabl
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Literal
 
@@ -77,7 +78,8 @@ def available() -> bool:
 
 async def _parse(frames_b64: list[str], prompt: str, schema: type[BaseModel],
                  purpose: checker.Purpose = "vision") -> BaseModel | None:
-    res = await checker.parse(VISION_SYSTEM, frames_b64, prompt, schema, purpose)
+    # Every helper here runs during a live call, so it gets the short live-call limits (see checker.LIVE_MAX_SECONDS).
+    res = await checker.parse(VISION_SYSTEM, frames_b64, prompt, schema, purpose, live=True)
     return None if res.refused or res.error else res.parsed
 
 
@@ -162,12 +164,12 @@ async def check_step(frames_b64: list[str], step_text: str, expected_result: str
     prompt = (f"The user was asked to do this repair step: \"{step_text}\".\nWhen done correctly, the camera "
               f"should show: \"{expected_result}\".\nJudge only from this photo: is the step done correctly? "
               "List anything wrong you see (broken clip, part missing, wrong orientation, loose screw).")
-    results: list[StepCheck] = []
-    for f in frames_b64[:2]:
-        r = await _parse([f], prompt, StepCheck)
-        if r is None:
-            return StepVerdict(status="unavailable", observation="The vision check could not run.")
-        results.append(r)  # type: ignore[arg-type]
+    # The two frames are judged independently, so they are judged at the same time: the user holds the camera
+    # still for one model call instead of two in a row.
+    answers = await asyncio.gather(*(_parse([f], prompt, StepCheck) for f in frames_b64[:2]))
+    if any(r is None for r in answers):
+        return StepVerdict(status="unavailable", observation="The vision check could not run.")
+    results: list[StepCheck] = list(answers)  # type: ignore[arg-type]
 
     problems = [p for r in results for p in r.problems_seen]
     observation = " / ".join(r.observation for r in results)
