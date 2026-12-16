@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -31,7 +32,7 @@ from livekit.agents import (
 from livekit.agents.voice import VoiceActivityVideoSampler
 from livekit.plugins import google
 
-from . import ar, ask, i18n, known_fixes, parts, summary, reviewer, safety, sources, speech_guard, timing, vision
+from . import ar, ask, i18n, known_fixes, parts, quality, summary, reviewer, safety, sources, speech_guard, timing, vision
 from .audio_warmup import warm_up_resampler
 from .frames import FrameGrabber
 from .manuals import ManualIndex, manual_path
@@ -95,6 +96,15 @@ class Mechanic(Agent):
         return ManualIndex.load(path) if path.exists() else None
 
     # ----------------------------------------------------------------- helpers
+    async def _bad_frame(self, frame_b64: str, purpose: str) -> str:
+        """A few-millisecond check before a vision model call: if the frame is clearly blurry, dark or washed
+        out, return what to tell the user (and skip the call); otherwise return "". The numbers go in the timings."""
+        start = time.perf_counter()
+        q = await asyncio.to_thread(quality.assess_b64, frame_b64)
+        timing.record(self.state.timings, "frame_quality", (time.perf_counter() - start) * 1000, q.ok,
+                      purpose=purpose, **q.info())
+        return "" if q.ok else "Not checked: " + q.advice()
+
     @asynccontextmanager
     async def _slow(self, name: str, kind: str = ""):
         """Times a stage into the session's timings and shows a "checking" status while it runs."""
@@ -371,6 +381,8 @@ class Mechanic(Agent):
         frame = await self.frames.jpeg_b64_async(max_side=1280) if self.frames else None
         if frame is None:
             return "No camera frame yet."
+        if bad := await self._bad_frame(frame, "run_defect_detector"):
+            return bad
         import base64
         import io
 
@@ -431,6 +443,8 @@ class Mechanic(Agent):
         clamp = lambda v: max(0.0, min(1.0, float(v)))  # noqa: E731
         action, step_id, note = ar.gate_action(self.state, action)
         frame = await self.frames.jpeg_b64_async(max_side=960) if self.frames else None
+        if frame and (bad := await self._bad_frame(frame, "point_at")):
+            return bad
         loc = await vision.locate(frame, description) if frame else None
         if loc is not None and loc.found:
             marker = {"x": clamp(loc.x_center), "y": clamp(loc.y_center), "w": clamp(loc.width),
@@ -461,6 +475,8 @@ class Mechanic(Agent):
             return
         t.note_refind()
         frame = await self.frames.jpeg_b64_async(max_side=960)
+        if frame and await self._bad_frame(frame, "ar_refind"):
+            return  # a blurry frame can't re-find the part; the app keeps saying "lost"
         loc = await vision.locate(frame, t.description) if frame else None
         if loc is None or not loc.found:
             return  # the app keeps saying "lost"; the user is asked to point the camera back
@@ -495,6 +511,8 @@ class Mechanic(Agent):
         frame = await self.frames.jpeg_b64_async(max_side=1280) if self.frames else None
         if frame is None:
             return "No camera frame yet."
+        if bad := await self._bad_frame(frame, "draw_diagram"):
+            return bad
         locs = await vision.locate_many(frame, parts)
         if locs is None:
             return "Diagrams are unavailable right now. Explain in words, part by part."
@@ -539,6 +557,8 @@ class Mechanic(Agent):
         frame = await self.frames.jpeg_b64_async(max_side=1600) if self.frames else None
         if frame is None:
             return "No camera frame yet. Ask the user to point the camera at the label."
+        if bad := await self._bad_frame(frame, "read_label"):
+            return bad
         reading = await vision.read_label(frame)
         if reading is None:
             return ("Close-up reading is unavailable. Ask the user to read the model number aloud, then call "
@@ -558,6 +578,8 @@ class Mechanic(Agent):
         frame = await self.frames.jpeg_b64_async(max_side=1600) if self.frames else None
         if frame is None:
             return "No camera frame yet."
+        if bad := await self._bad_frame(frame, "look_closer"):
+            return bad
         ans = await vision.ask(frame, question)
         if ans is None:
             return "Close-up view unavailable; rely on what you can see and say if you're unsure."
@@ -572,6 +594,9 @@ class Mechanic(Agent):
         if step is None or step.status != "active":
             return "BLOCKED (bad_id). No active step with that id."
         frames = await self.frames.two_frames() if self.frames else []
+        for f in frames:
+            if bad := await self._bad_frame(f, "check_step_on_camera"):
+                return bad
         verdict = await vision.check_step(frames, step.text, step.expected_result)
         result = self.state.record_vision_check(step_id, verdict.status, verdict.observation)
         if verdict.status == "done":

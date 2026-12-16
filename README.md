@@ -102,6 +102,7 @@ run side by side where they can, and kept to short limits during a call.
 | Live-call limits | `checker.LIVE_MAX_SECONDS` | During a call a check gives up after 12 s (vision), 8 s (quick answers) or 30 s (safety second opinion) across all retries and backups, instead of 45 to 60 s. Giving up still blocks risky steps (fails closed); the mechanic says so and uses another way. Override with `RMX_LIVE_VISION_MAX_SECONDS`, `RMX_LIVE_QUICK_MAX_SECONDS`, `RMX_LIVE_REVIEW_MAX_SECONDS`. |
 | "Checking" status | `rmx.busy`, `web/src/hud/busy.ts` | While a slow check runs, the dock says what it is doing ("Checking that step on camera. Hold still…"), and the mechanic is told to say a few words before it starts. |
 | Smoother audio | `FrameGrabber.jpeg_b64_async` | Camera frames are JPEG-encoded on a worker thread (about 40 ms each), so encoding no longer stalls the call's audio. |
+| Frame quality check | `agent/repairmind/quality.py` | Before any vision model call (label, close-up, pointing, diagram, step check, detector), a few-millisecond check catches frames that are clearly blurry, dark or washed out, and the mechanic asks for a steadier or brighter view at once instead of waiting seconds for an "unclear". It only rejects clearly bad frames; tune with `RMX_MIN_SHARPNESS`, `RMX_MAX_DARK_MEAN`, `RMX_MAX_BRIGHT_MEAN`, `RMX_MIN_CONTRAST`. Each result's sharpness, brightness and contrast go into the call timings so the thresholds can be set from real calls. |
 
 ## Interface
 
