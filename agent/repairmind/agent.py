@@ -60,6 +60,8 @@ TOPIC_ASK = "rmx.ask"  # app -> agent: circle to ask, "what next?"
 TOPIC_DIAGRAM = "rmx.diagram"  # agent -> app: labelled diagram on a still
 TOPIC_NOTES = "rmx.notes"  # agent -> app: the call notes so far
 TOPIC_PARTS = "rmx.parts"  # agent -> app: shopping searches for parts
+# How long propose_step waits for the second opinion before letting the call carry on (it keeps running).
+REVIEW_INLINE_WAIT = float(os.getenv("RMX_REVIEW_INLINE_WAIT", "5"))
 TOPIC_BUSY = "rmx.busy"  # agent -> app: a slow check is running ("Reading the label, hold steady")
 
 
@@ -90,6 +92,8 @@ class Mechanic(Agent):
         self.ar_target: ar.ARTarget | None = None
         self.ask_throttle = ask.Throttle()
         self.summary = summary.SummaryWriter(state, SESSIONS_DIR)
+        self._reviews: dict[str, asyncio.Task] = {}  # step key -> running or finished second opinion
+        self._delivered: set[str] = set()  # step keys whose latest verdict the mechanic has already been given
 
     def _manual(self) -> ManualIndex | None:
         path = manual_path(SESSIONS_DIR, self.state.session_id)
@@ -255,6 +259,7 @@ class Mechanic(Agent):
             return f"Guide search failed ({e}). Say you couldn't reach the guide library; don't improvise steps."
         if not results:
             return "No guides found. Try a broader query once; if still nothing, say so and consider escalate."
+        sources.prefetch_guides(results)  # the top guides load in the background, so opening one is instant
         return json.dumps(results)
 
     @function_tool
@@ -306,17 +311,71 @@ class Mechanic(Agent):
             return "BLOCKED (bad_source_kind). Use procedure, ifixit, manual, label or general_safe."
         key = self.state._key(text)
         if self.state.needs_review(text, source_kind) and self.state.reviews.get(key, {}).get("status") != "approve":
-            async with self._slow("safety_review", "review") as st:
-                frame = await self.frames.jpeg_b64_async() if self.frames else None
-                result = await reviewer.review_step(self.state, text, source_kind, source_ref, source_excerpt,
-                                                    expected_result, [frame] if frame else None)
-                st.note(verdict=result.status)
-                st.ok = result.status != "unavailable"
-            self.state.record_review(text, result.status, result.reason)
+            task = self._reviews.get(key)
+            if task is not None and task.done() and key not in self._delivered:
+                done = {task}  # a verdict that came back in the background: the gate below reports it now
+            else:
+                task = self._start_review(text, source_kind, source_ref, source_excerpt, expected_result)
+                done, _ = await asyncio.wait({task}, timeout=REVIEW_INLINE_WAIT)
+            if done:
+                self._delivered.add(key)  # the next try after a "revise" gets a fresh review
+            else:
+                # Keep the call moving: the review carries on in the background and the mechanic is told when
+                # it's back. The step itself stays blocked until then; nothing about the gate changes.
+                if not getattr(task, "rmx_notify", False):
+                    task.rmx_notify = True  # type: ignore[attr-defined]
+                    task.add_done_callback(lambda _t, t=text: self._review_back(t))
+                return ("PENDING (review_running). The second opinion on this step is still running (it can take up "
+                        "to half a minute). Don't give the step yet. Tell the user you're double-checking it, and use "
+                        "the time: ask them to get the tools ready or show you the area. You'll be told when it's "
+                        "back; then call propose_step again with exactly the same text.")
         gate = self.state.propose_step(text, source_kind, source_ref, expected_result)  # type: ignore[arg-type]
         if gate.allowed and source_kind == "procedure":
             await self._publish_3d(source_ref)
         return await self._done(gate)
+
+    def _start_review(self, text: str, source_kind: str, source_ref: str, source_excerpt: str,
+                      expected_result: str, early: bool = False) -> asyncio.Task:
+        """Start (or join) the second opinion on one step, as a background task that records its verdict.
+
+        ``early``: started ahead of time, before the mechanic proposes the step (expert procedures, whose text is
+        fixed), so it's usually ready when the user gets there. Early reviews show no "checking" status.
+        """
+        key = self.state._key(text)
+        task = self._reviews.get(key)
+        if task is not None and not task.done():
+            return task
+
+        async def run() -> reviewer.ReviewResult:
+            try:
+                async with self._slow("safety_review_early" if early else "safety_review", "" if early else "review") as st:
+                    frame = await self.frames.jpeg_b64_async() if self.frames else None
+                    result = await reviewer.review_step(self.state, text, source_kind, source_ref, source_excerpt,
+                                                        expected_result, [frame] if frame else None)
+                    st.note(verdict=result.status)
+                    st.ok = result.status != "unavailable"
+            except Exception as e:  # never leave a step waiting on a crashed task: fail closed
+                log.exception("review failed")
+                result = reviewer.ReviewResult(status="unavailable", reason=f"Reviewer crashed ({type(e).__name__}).")
+            self.state.record_review(text, result.status, result.reason)
+            self.state.save(SESSIONS_DIR)
+            return result
+
+        self._delivered.discard(key)
+        task = self._reviews[key] = asyncio.create_task(run())
+        return task
+
+    def _review_back(self, text: str) -> None:
+        """A second opinion that outlasted propose_step finished: prompt the mechanic to carry on."""
+        if self.state.hazard_stop:
+            return  # nothing distracts from a hazard stop
+        status = self.state.reviews.get(self.state._key(text), {}).get("status", "unavailable")
+        try:
+            self.session.generate_reply(instructions=(
+                f"The second opinion on the step \"{text[:300]}\" is back ({status}). Call propose_step again "
+                "with exactly that text now, and follow what it answers."))
+        except Exception:  # no live session (tests, call ended)
+            log.info("review finished after the call: %s", status)
 
     async def _publish_3d(self, ref: str) -> None:
         product = expert_products.load_all().get(self.state.expert_product_id)
@@ -368,6 +427,12 @@ class Mechanic(Agent):
             lines.append(f"- ref {product.id}/{proc.id}#{st.id}: \"{st.text}\" expected: {st.expected_result}"
                          + (f" [{'; '.join(extra)}]" if extra else ""))
         lines.append('Propose each step with source_kind="procedure", that ref, and the text EXACTLY as written.')
+        # Work ahead: steps that will need the second opinion get it now, while the user does the earlier steps.
+        if self.state.diagnosis:
+            for st in proc.steps:
+                if self.state.needs_review(st.text, "procedure"):
+                    self._start_review(st.text, "procedure", f"{product.id}/{proc.id}#{st.id}", st.text,
+                                       st.expected_result, early=True)
         return "\n".join(lines)
 
     @function_tool
