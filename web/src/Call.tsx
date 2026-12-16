@@ -38,6 +38,7 @@ import { speechTag } from "./i18n/languages";
 import { CallHud } from "./hud/CallHud";
 import { useI18n } from "./i18n";
 import { activeBusy, BUSY_MAX_MS } from "./hud/busy";
+import { captureStill, parsePhotoRequest, TOPIC_PHOTO, TOPIC_PHOTO_REQ } from "./photo/still";
 import type { OrbState } from "./hud/VoiceOrb";
 
 // three.js is large, so the 3D viewer loads only when an expert procedure step arrives.
@@ -97,6 +98,21 @@ function CallView({ room, onEnd }: { room: string; onEnd: (finished: boolean) =>
   const { textStreams: notesStreams } = useTextStream(TOPIC_NOTES);
   const { textStreams: partsStreams } = useTextStream(TOPIC_PARTS);
   const parts = useMemo(() => lastJson<{ parts: PartSearch[] }>(partsStreams)?.parts ?? [], [partsStreams]);
+  // The mechanic asks for a full-resolution photo to read a label or part number: take one and send it back.
+  const { textStreams: photoReqStreams } = useTextStream(TOPIC_PHOTO_REQ);
+  const photosAnswered = useRef(0);
+  useEffect(() => {
+    const fresh = photoReqStreams.slice(photosAnswered.current);
+    photosAnswered.current = photoReqStreams.length;
+    const id = fresh.length ? parsePhotoRequest(fresh[fresh.length - 1].text) : null;
+    if (id === null) return;
+    const track = camTracks[0]?.publication?.track?.mediaStreamTrack;
+    const video = camRef.current?.querySelector("video") ?? null;
+    captureStill(track, video)
+      .then((blob) => blob && localParticipant.sendFile(new File([blob], `photo-${id}.jpg`, { type: "image/jpeg" }),
+        { topic: TOPIC_PHOTO, mimeType: "image/jpeg" }))
+      .catch(() => undefined); // the agent falls back to the video frame
+  }, [photoReqStreams.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // A slow check is running (label, step check, safety second opinion...): say so in the dock.
   const { textStreams: busyStreams } = useTextStream(TOPIC_BUSY);
   const busyKind = useMemo(() => activeBusy(busyStreams.map((s) => s.text)), [busyStreams]);

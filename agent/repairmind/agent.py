@@ -35,6 +35,7 @@ from livekit.plugins import google
 from . import ar, ask, i18n, known_fixes, parts, quality, summary, reviewer, safety, sources, speech_guard, timing, vision
 from .audio_warmup import warm_up_resampler
 from .frames import FrameGrabber
+from .stills import StillPhotos
 from .manuals import ManualIndex, manual_path
 from .prompts import GREETING, MECHANIC_INSTRUCTIONS
 from .expert import detector as expert_detector
@@ -82,11 +83,12 @@ def slow(name: str, kind: str = ""):
 
 class Mechanic(Agent):
     def __init__(self, ctx: JobContext, state: RepairSession, frames: FrameGrabber | None = None,
-                 language: str = "auto", ui_language: str = "") -> None:
+                 language: str = "auto", ui_language: str = "", stills: StillPhotos | None = None) -> None:
         super().__init__(instructions=MECHANIC_INSTRUCTIONS + "\n\n" + i18n.call_rules(language, ui_language))
         self.ctx = ctx
         self.state = state
         self.frames = frames
+        self.stills = stills
         self.session_path = SESSIONS_DIR / f"{state.session_id}.json"
         self._marker_seq = 0
         self.ar_target: ar.ARTarget | None = None
@@ -100,6 +102,18 @@ class Mechanic(Agent):
         return ManualIndex.load(path) if path.exists() else None
 
     # ----------------------------------------------------------------- helpers
+    async def _best_photo(self, purpose: str, max_side: int) -> tuple[str | None, str]:
+        """A full-resolution photo from the phone if it sends one in time, else the newest video frame.
+        Returns (jpeg_b64, "photo" | "video")."""
+        if self.stills is not None:
+            with timing.stage(self.state.timings, "photo_request", purpose=purpose) as st:
+                photo = await self.stills.request(self.publish, purpose)
+                st.ok = photo is not None
+            if photo:
+                return photo, "photo"
+        frame = await self.frames.jpeg_b64_async(max_side=max_side) if self.frames else None
+        return frame, "video"
+
     async def _bad_frame(self, frame_b64: str, purpose: str) -> str:
         """A few-millisecond check before a vision model call: if the frame is clearly blurry, dark or washed
         out, return what to tell the user (and skip the call); otherwise return "". The numbers go in the timings."""
@@ -619,7 +633,7 @@ class Mechanic(Agent):
     async def read_label(self, context: RunContext) -> str:
         """Read the brand and exact model from the rating label in the current full-resolution frame.
         Ask the user to hold the camera close and steady on the label first."""
-        frame = await self.frames.jpeg_b64_async(max_side=1600) if self.frames else None
+        frame, _ = await self._best_photo("label", 1600)
         if frame is None:
             return "No camera frame yet. Ask the user to point the camera at the label."
         if bad := await self._bad_frame(frame, "read_label"):
@@ -640,7 +654,7 @@ class Mechanic(Agent):
     @slow("look_closer", "look")
     async def look_closer(self, context: RunContext, question: str) -> str:
         """Ask a specific question about the current full-resolution frame, e.g. "is the ribbon cable fully seated?"."""
-        frame = await self.frames.jpeg_b64_async(max_side=1600) if self.frames else None
+        frame, _ = await self._best_photo("look", 1600)
         if frame is None:
             return "No camera frame yet."
         if bad := await self._bad_frame(frame, "look_closer"):
@@ -744,6 +758,8 @@ async def entrypoint(ctx: JobContext) -> None:
 
     frames = FrameGrabber()
     frames.attach(ctx.room)
+    stills = StillPhotos()  # full-resolution photos for labels and close-ups
+    stills.attach(ctx.room)
 
     # The web app puts the chosen language in the dispatch metadata (see token_server.py).
     language, ui_language = _languages(getattr(ctx.job, "metadata", "") or "")
@@ -761,7 +777,7 @@ async def entrypoint(ctx: JobContext) -> None:
         video_sampler=VoiceActivityVideoSampler(speaking_fps=1.0, silent_fps=0.5),
         max_tool_steps=6,
     )
-    mechanic = Mechanic(ctx, state, frames, language, ui_language)
+    mechanic = Mechanic(ctx, state, frames, language, ui_language, stills)
 
     async def _final_summary(*_args) -> None:
         state.save(SESSIONS_DIR)
