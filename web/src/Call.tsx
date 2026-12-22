@@ -30,13 +30,13 @@ import {
   TOPIC_STATE,
 } from "./types";
 
+import { useHologram } from "./hologram/useHologram.tsx";
 import { ARLayer } from "./ar/ARLayer";
 import { CircleAsk, type CircleAskPayload } from "./ask/CircleAsk";
 import { installWake, listenForWake, wakeAvailability } from "./ask/wakeWord";
 import { speechTag } from "./i18n/languages";
 import { CallHud } from "./hud/CallHud";
 import { useI18n } from "./i18n";
-import { useHologram } from "./hologram/useHologram.tsx";
 import type { OrbState } from "./hud/VoiceOrb";
 
 interface Props {
