@@ -11,10 +11,12 @@ import type { HoloPart } from "./scene.ts";
 export const LOOKS = [
   "blades", "cage", "motor", "disc", "pulley", "gear", "coil", "drum", "lens", "can", "screw", "knob", "ring",
   "pcb", "chip", "battery", "keyboard", "screen", "plug", "vented", "heatsink", "port", "arm", "panel",
+  "tyre", "spokes",
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 
 const BY_WORD: [LookId, RegExp][] = [
+  ["tyre", /\bt[iy]re\b(?! lever)/], ["spokes", /spoke/],
   ["cage", /guard(?! clip)|grille|cage/], ["blades", /blade(?! cap)|impeller|propeller|\bfan\b/], ["motor", /motor|compressor|\bpump\b(?! filter)/],
   ["pulley", /pulley|roller|wheel/], ["gear", /gear|sprocket|cog/], ["coil", /spring|coil|heating element|element/],
   ["drum", /drum|tub\b|basket/], ["lens", /lens|camera/], ["screw", /screw|bolt/], ["knob", /knob|dial|\bcap\b/],
@@ -24,7 +26,7 @@ const BY_WORD: [LookId, RegExp][] = [
   ["plug", /plug|charger|power cable|cord/], ["heatsink", /heatsink|heat sink|radiator|fins/], ["port", /port|socket|connector|jack|switch|button/],
   ["arm", /tonearm|\barm\b|lever|handle/], ["vented", /back.?cover|back.?panel|rear.?panel|bottom.?cover|vent/],
 ];
-const ROUND = new Set<LookId>(["blades", "cage", "motor", "disc", "pulley", "gear", "coil", "drum", "lens", "can", "screw", "knob", "ring"]);
+const ROUND = new Set<LookId>(["blades", "cage", "motor", "disc", "pulley", "gear", "coil", "drum", "lens", "can", "screw", "knob", "ring", "tyre", "spokes"]);
 
 /** The look a part should have: what the model asked for, or what its name says. */
 export function lookOf(p: Pick<HoloPart, "name" | "label" | "shape"> & { look?: string }): LookId | null {
@@ -32,7 +34,7 @@ export function lookOf(p: Pick<HoloPart, "name" | "label" | "shape"> & { look?: 
   const own = p.name.replace(/_/g, " ").toLowerCase();
   // its own name decides before its label: "power_plug" labelled "Power cable" is a plug either way
   for (const words of [own, p.label.toLowerCase()]) for (const [k, re] of BY_WORD) if (re.test(words)) {
-    if (p.shape === "torus" && k !== "cage" && k !== "coil") return "ring";
+    if (p.shape === "torus" && k !== "cage" && k !== "coil" && k !== "tyre") return "ring";
     return k;
   }
   return p.shape === "torus" ? "ring" : p.shape === "cylinder" ? "can" : p.shape === "box" ? "panel" : null;
@@ -108,6 +110,17 @@ function round(k: LookId, w: number, h: number, tube0: number): G[] {
         tube(Array.from({ length: 49 }, (_, i) => { const a = (i / 48) * Math.PI * 12; return V(Math.cos(a) * s, h / 2 - head - (i / 48) * L * 0.85, Math.sin(a) * s); }), s * 0.13, 110)];
     }
     case "knob": return [lathe([[0, h / 2], [r * 0.8, h / 2], [r * 0.94, h * 0.36], [r, -h * 0.4], [r, -h / 2], [0, -h / 2]]), ...around(20, (a) => at(new THREE.BoxGeometry(r * 0.08, h * 0.7, r * 0.09), r * 0.98, -h * 0.06, 0, 0, -a))];
+    case "tyre": {
+      const T = tube0 || h / 2 || r * 0.1, R = r - T;
+      // an open casing, so the tube can be seen to come out of it, with tread blocks round the outside
+      const casing = lathe(Array.from({ length: 19 }, (_, i): [number, number] => { const a = -2.35 + (i / 18) * 4.7; return [R + Math.cos(a) * T, Math.sin(a) * T]; }), 96);
+      return [casing, at(tor(R - T * 0.7, T * 0.1, 96), 0, T * 0.71), at(tor(R - T * 0.7, T * 0.1, 96), 0, -T * 0.71),
+        ...around(72, (a, i) => at(new THREE.BoxGeometry(T * 0.14, T * 0.5, r * 0.045), R + T, (i % 2 ? 1 : -1) * T * 0.32, 0, 0, 0, 0).rotateY(-a))];
+    }
+    case "spokes": return Array.from({ length: 32 }, (_, i) => {
+      const a = (i / 32) * Math.PI * 2, s = i % 2 ? 1 : -1, lean = (i % 4 < 2 ? 1 : -1) * 0.9;
+      return tube([V(Math.cos(a + lean) * r * 0.1, s * h * 0.45, Math.sin(a + lean) * r * 0.1), V(Math.cos(a) * r, 0, Math.sin(a) * r)], r * 0.006, 2);
+    });
     case "ring": return [tor(r, tube0, 96, 12), at(tor(r * 1.0, tube0 * 0.35, 96, 6), 0, tube0)];
     default: { // a turned can with a rounded shoulder and a seam
       const b = Math.min(r, h) * 0.18;

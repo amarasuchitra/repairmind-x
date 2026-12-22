@@ -20,7 +20,8 @@
 .shop .shop-warn { color: #f5d49a; }
 .shop-price { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; }
 .shop-act { display: flex; gap: 6px; flex-wrap: wrap; }
-.shop-offer .shop-act { flex-direction: column; }
+.shop-offer .shop-act { flex-direction: column; min-width: 128px; }
+.shop-offer .shop-act a { justify-content: center; }
 .shop button.ws-buy-btn { font-family: inherit; cursor: pointer; justify-content: center; }
 .shop button.ws-buy-btn:disabled { opacity: 0.6; cursor: default; }
 .shop a.lab-btn { text-decoration: none; }

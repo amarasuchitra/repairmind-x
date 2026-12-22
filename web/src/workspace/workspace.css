@@ -523,3 +523,48 @@ kbd { font: 600 0.68rem/1 ui-monospace, "JetBrains Mono", Menlo, monospace; padd
 @media (max-width: 1100px) { .ws-camcard.big { left: 12px; right: 12px; width: auto; } }
 .ws-dock:has(.ws-camcard.big), .ws-dock:has(.bc.big) { position: relative; z-index: 90; }
 .ws-camcard.big, .bc.big .bc-card { background: #081325; width: min(600px, calc(100vw - var(--ws-side) - var(--ws-ai) - 48px)); }
+
+/* side menu: search and the tools with a place of their own */
+.ws-nav { display: flex; flex-direction: column; gap: 2px; margin-top: -8px; }
+.ws-nav button { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: #c9d6ec; font-size: 0.9rem; font-weight: 600; text-align: left; }
+.ws-nav button:hover, .ws-nav button.on { background: rgba(255, 255, 255, 0.05); color: var(--ws-ink); }
+.ws-nav svg { color: #7f93b6; flex: 0 0 auto; }
+.ws-nav span { flex: 1 1 auto; }
+.ws-nav kbd { font: 0.7rem/1 ui-monospace, monospace; color: var(--ws-dim); border: 1px solid var(--ws-line-hi); border-radius: 5px; padding: 3px 5px; }
+
+/* the home window: the conversation has the middle to itself until there is something to show beside it */
+.ws-home .ws-main.lab { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "top" "ai"; }
+.ws-home .ws-ai { border: 0; background: transparent; box-shadow: none; width: min(760px, 100%); justify-self: center; padding: 0 4px 8px; }
+.ws-home .ws-ai-head, .ws-home .ws-ai-controls { display: none; }
+.ws-fresh .ws-ai { overflow-y: auto; gap: 14px; padding-bottom: 6vh; animation: ws-home-in 0.5s ease both; }
+.ws-fresh .ws-ai > :first-child { margin-top: 0; }
+.ws-fresh .ws-ai-me { margin-top: auto; }
+.ws-fresh .ws-ai .gd-log { flex: 0 0 auto; overflow: visible; padding: 0; }
+.ws-fresh .gd-end { display: none; }
+.ws-fresh .ws-hello { padding: 0 0 4px; gap: 4px; }
+.ws-fresh .ws-hello h1 { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 600; letter-spacing: -0.01em; }
+.ws-fresh .ws-hello p { font-size: 1.05rem; }
+.ws-home .ws-compose { border-radius: 18px; padding: 10px; flex: 0 0 auto; }
+.ws-fresh .ws-compose textarea { font-size: 1.05rem; }
+.ws-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: auto; }
+.ws-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 14px; border-radius: 14px; border: 1px solid var(--ws-line-hi); background: rgba(10, 20, 39, 0.75); color: var(--ws-ink); }
+.ws-choice:hover, .ws-choice:focus-visible { border-color: rgba(70, 226, 255, 0.6); background: rgba(70, 226, 255, 0.08); }
+.ws-choice svg { color: var(--ws-accent); margin-bottom: 4px; }
+.ws-choice b { font-size: 0.98rem; }
+.ws-choice small { color: var(--ws-dim); font-size: 0.82rem; line-height: 1.4; font-weight: 400; }
+.ws-picked { display: flex; flex-direction: column; margin-bottom: auto; }
+.ws-picked-head { display: flex; align-items: center; gap: 8px; padding: 2px 6px 6px; }
+.ws-picked-head svg { color: var(--ws-accent); }
+.ws-picked-head .lab-link { margin-left: auto; }
+.ws-idea { text-align: left; padding: 11px 8px; border: 0; border-top: 1px solid var(--ws-line); border-radius: 0; background: transparent; color: #c9d6ec; font-weight: 400; font-size: 0.94rem; }
+.ws-idea:hover { background: rgba(255, 255, 255, 0.04); color: var(--ws-ink); }
+.ws-picked-go { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 6px 0; border-top: 1px solid var(--ws-line); }
+@keyframes ws-home-in { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 760px) {
+  .ws-home .ws-ai { flex: 1 1 auto; }
+  .ws-choices { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ws-choice { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; padding: 11px 14px; }
+  .ws-choice svg { grid-row: 1 / 3; align-self: center; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .ws-fresh .ws-ai { animation: none; } }
+.ws-ai .gd-msg.guide p { padding: 9px 13px; border-radius: 14px 14px 14px 4px; }

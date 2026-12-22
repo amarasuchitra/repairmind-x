@@ -3,6 +3,7 @@
  * is for building, repairing or checking what a factory makes. Plain list operations, so the tests run them in Node.
  */
 import type { SessionView } from "../types.ts";
+import { generalModel } from "../hologram/devices.ts";
 
 export type ProjectKind = "build" | "repair" | "inspect";
 export const KINDS: ProjectKind[] = ["build", "repair", "inspect"];
@@ -31,6 +32,14 @@ export function touch(chats: ChatMeta[], id: string, words: string, untitled: st
   return [chat, ...chats.filter((c) => c.id !== id)].filter((c) => c.project || ++loose <= LOOSE_KEPT);
 }
 
+/** The name for a chat that was never typed in but holds work (a canvas or a repair), or "" when there's nothing to keep. */
+export function heldWork(snap: Record<string, string | null>, keys: { project: string; repair: string }): string {
+  const get = (k: string) => { try { return JSON.parse(snap[k] ?? "null"); } catch { return null; } };
+  const p = get(keys.project), r = get(keys.repair);
+  if (Array.isArray(p?.parts) && p.parts.length) return String(p.name || p.product?.name || "Build");
+  return typeof r?.device === "string" ? r.device : "";
+}
+
 export const chatsIn = (chats: ChatMeta[], project: string) => chats.filter((c) => c.project === project);
 
 /** A repair kept with its chat: the device and the steps the mechanic gave, so its hologram is still there afterwards. */
@@ -43,6 +52,28 @@ export function parseRepair(raw: string | null): Repair | null {
     const steps = Array.isArray(r.steps) ? r.steps.filter((s: { text?: unknown }) => s && typeof s.text === "string") : [];
     return { device: r.device, diagnosis: String(r.diagnosis ?? ""), steps, pro: !!r.pro };
   } catch { return null; }
+}
+
+/** The assistant's steps, given as one sentence, a list, or a list written as text. */
+export function stepList(raw: string): string[] {
+  let list: unknown = null;
+  try { list = JSON.parse(raw); } catch { /* plain words */ }
+  return (Array.isArray(list) ? list.map(String) : raw.split(/\n+/)).map((s) => s.replace(/^\s*(?:\d+[.)]|-)\s+/, "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
+}
+
+/**
+ * Show steps from the conversation on the device's hologram. The same device keeps the steps it had, so Back still
+ * works; the first of the new ones becomes the current step, also when it was shown before.
+ */
+export function showSteps(have: Repair | null, device: string, steps: string[]): Repair {
+  const same = !!have && !have.pro && (have.device.toLowerCase() === device.toLowerCase()
+    || (!!generalModel(device).family && generalModel(device).family === generalModel(have.device).family));
+  const all = same ? have.steps.map((s) => s.text) : [];
+  const key = (s: string) => s.toLowerCase().replace(/\W+/g, " ").trim();
+  for (const s of steps) if (!all.some((x) => key(x) === key(s))) all.push(s);
+  const at = steps.length ? all.findIndex((x) => key(x) === key(steps[0])) : all.length;
+  return { device: same ? have.device : device, diagnosis: same ? have.diagnosis : "", pro: false,
+    steps: all.map((text, i) => ({ id: `g${i + 1}`, text, done: i < at })) };
 }
 
 /**
@@ -58,9 +89,15 @@ export function givenSteps(view: SessionView | null): Repair["steps"] {
 export const mayShow = (view: SessionView | null): boolean =>
   !!view?.device && view.risk_level !== "red" && !view.hazard && !view.escalated;
 
+/** The device by make and kind: "Hero Sprint" alone wouldn't say that it's a bicycle. */
+export const deviceName = (view: SessionView): string => {
+  const kind = view.device_type ?? "";
+  return !kind || view.device.toLowerCase().includes(kind.toLowerCase()) ? view.device : `${view.device} ${kind}`;
+};
+
 /** What to keep from the live call. A job for a professional keeps no steps. */
 export function repairFrom(view: SessionView): Repair | null {
   if (!view.device) return null;
   const ok = mayShow(view);
-  return { device: view.device, diagnosis: ok ? view.diagnosis : "", steps: ok ? givenSteps(view) : [], pro: !ok };
+  return { device: deviceName(view), diagnosis: ok ? view.diagnosis : "", steps: ok ? givenSteps(view) : [], pro: !ok };
 }

@@ -221,7 +221,8 @@ Each run is saved in `agent/evals/results/` and compared with the previous one, 
 ## Three screens: intro, start page, assistant
 
 The app has three screens. The **intro** and the scrolling **start page** are unchanged. Everything after them happens
-on one **assistant** screen (`#assistant`, `web/src/workspace/`), laid out like a workbench: navigation and your
+on one **assistant** screen (`web/src/workspace/`), which opens on a home window straight after the intro (the scrolling
+start page is now "How it works", `#tour`), laid out like a workbench: navigation and your
 projects on the left, a top bar (project picker, whether the AI is online, the time, your profile), **the product in
 3D in the middle**, the live camera and the current build step under it, and the assistant on the right (its orb,
 the conversation, a waveform, mute, a big "Tap to speak" and stop). Nothing is a separate page any more: the live
