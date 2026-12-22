@@ -968,6 +968,7 @@ export const en = {
   "gd.tool.rethink_design": "Rethinking the design",
   "gd.tool.open_full_lab": "Opening the design lab",
   "gd.tool.show_step": "Showing the build step",
+  "gd.tool.show_hologram": "Showing it in 3D",
   "gd.tool.step_done": "Marking the step done",
   "gd.tool.open_panel": "Opening it beside us",
   "gd.tool.start_repair_call": "Starting the live repair call",

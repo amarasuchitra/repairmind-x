@@ -24,6 +24,7 @@ import {
   TOPIC_ASK,
   TOPIC_DIAGRAM,
   TOPIC_NOTES,
+  TOPIC_HOLO,
   TOPIC_PARTS,
   type PartSearch,
   TOPIC_MARKER,
@@ -94,6 +95,7 @@ function CallView({ room, onEnd, onView }: Pick<Props, "room" | "onEnd" | "onVie
   const [closedDiagrams, setClosedDiagrams] = useState(0);
   const { textStreams: notesStreams } = useTextStream(TOPIC_NOTES);
   const { textStreams: partsStreams } = useTextStream(TOPIC_PARTS);
+  const { textStreams: holoStreams } = useTextStream(TOPIC_HOLO);
   const parts = useMemo(() => lastJson<{ parts: PartSearch[] }>(partsStreams)?.parts ?? [], [partsStreams]);
   const notes = useMemo(() => lastJson<{ notes: { at: string; text: string }[] }>(notesStreams)?.notes ?? [], [notesStreams]);
   const step3d = useMemo(() => lastJson<Step3D>(step3dStreams), [step3dStreams]);
@@ -102,7 +104,7 @@ function CallView({ room, onEnd, onView }: Pick<Props, "room" | "onEnd" | "onVie
   const alert = useMemo(() => lastJson<Alert>(alertStreams), [alertStreams]);
 
   useEffect(() => { if (view) onView?.(view); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hologram = useHologram(view, step3d, true);
+  const hologram = useHologram(view, step3d, true, holoStreams.length);
 
   const transcripts = useTranscriptions();
   const captions = transcripts.slice(-3).map((t) => ({

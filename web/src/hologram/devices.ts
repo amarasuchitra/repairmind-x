@@ -85,6 +85,20 @@ const washer = [
   P("back_panel", "Back panel", "box", [1.4, 1.7, 0.05], [0, 1.0, -0.73], [0, 0, -1.0], ["rear panel", "back cover"]),
   P("power_plug", "Power cable", "box", [0.16, 0.12, 0.3], [0.6, 0.2, -0.95], [0.2, 0, -0.7], ["plug", "power cord", "mains lead", "wall"]),
 ];
+// upright, facing the front; its parts come off sideways, one after another
+const wheel = [
+  P("tyre", "Tyre", "torus", [1.9, 0.09], [0, 1.02, 0], [0, 0, 1.5], ["tire", "tyre bead", "tire bead", "bead", "outer tyre", "sidewall"], [0, 0, 0], { look: "tyre" }),
+  P("inner_tube", "Inner tube", "torus", [1.8, 0.05], [0, 1.02, 0], [0, 0, 0.75], ["tube", "bladder"], [0, 0, 0], { look: "ring" }),
+  P("rim", "Rim", "torus", [1.68, 0.05], [0, 1.02, 0], [0, 0, 0], ["wheel rim", "wheel"], [0, 0, 0], { look: "ring" }),
+  P("rim_tape", "Rim tape", "torus", [1.74, 0.012], [0, 1.02, 0], [0, 0, 0.35], ["rim strip"], [0, 0, 0], { look: "ring" }),
+  P("spokes", "Spokes", "cylinder", [1.62, 1.62, 0.2], [0, 1.02, 0], [0, 0, 0], ["spoke"], FLAT, { look: "spokes" }),
+  P("hub", "Hub", "cylinder", [0.16, 0.16, 0.3], [0, 1.02, 0], [0, 0, 0], [], FLAT),
+  P("axle", "Axle", "cylinder", [0.05, 0.05, 0.6], [0, 1.02, 0], [0, 0, -0.9], ["quick release", "skewer", "quick release lever"], FLAT, { look: "can" }),
+  P("axle_nuts", "Axle nuts", "cylinder", [0.11, 0.11, 0.06], [0, 1.02, 0.27], [0, 0, 1.9], ["axle nut", "wheel nut", "nut"], FLAT, { look: "gear" }),
+  P("valve", "Valve", "cylinder", [0.035, 0.035, 0.24], [0, 0.29, 0], [0, 0, 0.75], ["valve stem", "stem"], [0, 0, 0], { look: "can" }),
+  P("valve_cap", "Valve cap", "cylinder", [0.055, 0.055, 0.07], [0, 0.43, 0], [0, 0.35, 0.2], ["dust cap"], [0, 0, 0], { look: "knob" }),
+  P("tyre_levers", "Tyre levers", "box", [0.07, 0.42, 0.03], [0.5, 1.8, 0.12], [0.4, 0.3, 0.5], ["tyre lever", "tire lever", "lever"], [0.5, 0, -0.5], { look: "panel" }),
+];
 const generic = [
   P("front_cover", "Front cover", "box", [1.8, 1.2, 0.08], [0, 0.7, 0.42], [0, 0, 0.9], ["front panel", "front", "cover", "lid"]),
   P("body", "Body", "box", [1.8, 1.2, 0.7], [0, 0.7, 0], [0, 0, 0], ["case", "housing", "casing", "device", "unit"]),
@@ -104,6 +118,7 @@ const FAMILIES: [string, RegExp, HoloPart[]][] = [
   ["washing machine", /\b(washing machine|washer|dryer|dishwasher)\b/, washer],
   ["phone", /\b(phone|smartphone|iphone|mobile phone|tablet|ipad)\b/, phone],
   ["circuit board", /\b(circuit board|pcb|motherboard|arduino|esp32|raspberry pi|breadboard)\b/, board],
+  ["bicycle wheel", /^(?!.*\b(motor|engine|steering|exercise)\b).*\b(bicycle|bike|cycle|tyre|tire|inner tube|tube|puncture|wheel)s?\b/, wheel],
   ["fan", /\b(desk|table|ceiling|pedestal|stand|standing|wall|exhaust|tower)?\s*fan\b(?! (heater|oven))/, fan],
 ];
 

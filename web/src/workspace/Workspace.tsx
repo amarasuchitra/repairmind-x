@@ -23,7 +23,7 @@ const BuildCall = lazy(() => import("./BuildCall.tsx").then((m) => ({ default: m
 import type { ShellSpec } from "../sim/shell.ts";
 import { buildPack, buyCsv, buyList, buyText, readings, toolsFor, wireList, wiresText, type ToolLine } from "./precision.ts";
 import { APPS, NAV, isApp, type AppId } from "./apps.ts";
-import { KINDS, chatsIn, heldWork, newId, parseChats, parseProjects, parseRepair, repairFrom, touch, type ChatMeta, type ProjectKind, type ProjectMeta, type Repair } from "./chats.ts";
+import { KINDS, chatsIn, heldWork, newId, showSteps, stepList as readSteps, parseChats, parseProjects, parseRepair, repairFrom, touch, type ChatMeta, type ProjectKind, type ProjectMeta, type Repair } from "./chats.ts";
 import { KindIcon, Sidebar } from "./Sidebar.tsx";
 import { analyze, short, type Report } from "../build/engine.ts";
 import { BY_ID } from "../build/parts.ts";
@@ -245,6 +245,8 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   /** the kind of work picked on the home window, and whether the example is open instead of it */
   const [pick, setPick] = useState<ProjectKind | null>(null);
   const [peek, setPeek] = useState(false);
+  /** the assistant is showing a hologram, whatever else this chat holds */
+  const [holo, setHolo] = useState(false);
   /**
    * Two tabs share one set of working keys. Before this tab writes, it makes sure they hold its own chat: the other
    * tab's is put away first, so neither chat ends up with the other's work.
@@ -334,7 +336,12 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   useEffect(() => {
     fetch("/api/guide/status").then((r) => r.json()).then((s) => setReady(!!s.ready)).catch(() => setReady(false));
   }, []);
-  useEffect(() => { if (m.messages.length || busy) endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [m.messages.length, busy]);
+  // on a phone the hologram sits above the conversation: go to it when it has just been shown
+  const toStage = useRef(false);
+  useEffect(() => {
+    if (toStage.current && window.innerWidth <= 760) { if (!busy) toStage.current = false; document.querySelector(".ws-stage")?.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    if (m.messages.length || busy) endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [m.messages.length, busy]);
   useEffect(() => () => { try { speechSynthesis.cancel(); } catch { /* no speech */ } }, []);
   // an idea typed or spoken on the start page: the guide picks it up straight away (once, even under StrictMode)
   const took = useRef(false);
@@ -495,9 +502,25 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
         const n = Math.max(1, Math.round(Number(a.n) || 1));
         const steps = cur.project ? analyze(cur.project).steps : [];
         if (!steps[n - 1]) return `There's no step ${n} (there are ${steps.length}).`;
+        setHolo(false);
         setMem({ step: n, view: "steps" });
         const s = steps[n - 1];
         return `Step ${n} of ${steps.length}: ${s.title}. ${s.detail.join(" ")}${s.safety?.length ? ` Safety: ${s.safety.join(" ")}` : ""}`;
+      }
+      case "show_hologram": {
+        const device = (a.device || cur.repair?.device || here?.name || "").trim().slice(0, 200);
+        if (device.length < 2) return "Say which device or part to show.";
+        const steps = readSteps(a.step || a.steps || "");
+        // nothing is drawn until the safety rules have read it
+        const ok = await post<{ ok: boolean; reasons: string[] }>("/api/hologram/check", { device, steps });
+        if (!ok.ok) return `The hologram couldn't open: ${ok.detail}`;
+        if (!ok.data.ok) return `Not shown: this is a job for a professional (${ok.data.reasons.join(" ")}). Give no steps for it; say so kindly.`;
+        const repair = showSteps(W.current.repair, device, steps);
+        set({ repair });
+        setApp(null); setWide(false); setHolo(true);
+        toStage.current = true;
+        setMem({ view: "none" });
+        return `The hologram of the ${repair.device} is on the screen${steps.length ? `, acting out: ${steps[0]}` : ", pulled apart"}. Say in one sentence what to watch for.`;
       }
       case "step_done": {
         const n = Math.max(1, Math.round(Number(a.n) || W.current.memory.step || 1));
@@ -551,7 +574,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
       `\n\nSCREEN: panel open: ${app ?? (W.current.memory.view !== "none" ? `view ${W.current.memory.view}` : "none")}. Live repair call: ${call ? "in progress" : "not running"}.`,
       here ? `This chat is in their ${here.kind === "inspect" ? "manufacturing checks" : here.kind} project "${here.name}".` : "",
       !here && pick ? `On the home window they chose: ${pick === "inspect" ? "manufacturing checks" : pick}.` : "",
-      W.current.repair ? `Repair: ${W.current.repair.device}${W.current.repair.diagnosis ? `, diagnosis: ${W.current.repair.diagnosis}` : ""}.` : "",
+      W.current.repair ? `Repair: ${W.current.repair.device}${W.current.repair.diagnosis ? `, diagnosis: ${W.current.repair.diagnosis}` : ""}.${W.current.repair.steps.length ? ` Steps shown on its 3D hologram so far: ${W.current.repair.steps.map((s) => s.text).join(" | ").slice(0, 1200)}` : ""}` : "",
       ph ? `Latest photo: ${ph.name}.` : "No photo sent yet.",
       check ? `Last photo check: ${check.summary}; power on: ${check.power_on ? "yes" : "not yet"}.` : "",
       profile && !profile.guest && profile.name ? `Their name: ${profile.name.split(" ")[0]}.` : "",
@@ -710,7 +733,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     setChatId(next); setProjectId(inProject?.id ?? null);
     // a live call belongs to the chat it was started in
     setCall(null); setCoach(null); setCoachBig(false); setSummaryRoom(null);
-    setPending([]); setError(null); setCheck(null); setApp(null); setWide(false); setSide(false); setText(""); setMaking(null); setPick(null); setPeek(false);
+    setPending([]); setError(null); setCheck(null); setApp(null); setWide(false); setSide(false); setText(""); setMaking(null); setPick(null); setPeek(false); setHolo(false);
     if (inProject?.kind === "inspect") openApp("inspection");
     render();
   }
@@ -929,14 +952,14 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   const steps = report?.steps ?? [];
   const panelOpen = app !== null || view !== "none";
   // a repair, in a repair project or found in a call, puts its hologram in the middle; anything else the build
-  const fixing = !w.project && (here?.kind === "repair" || (!here && !!w.repair));
+  const fixing = (holo && !!w.repair) || (!w.project && (here?.kind === "repair" || (!here && !!w.repair)));
   // until there's something to show beside it, the conversation has the middle to itself: the home window
   const home = !panelOpen && !fixing && !w.project && !here && !coach && !peek;
   const fresh = home && !m.messages.length;
   const panelTitle = app ? t(`ws.app.${app}` as Key) : t(`gd.view.${view}` as Key);
   const closePanel = () => { if (app) setApp(null); else setMem({ view: "none" }); setWide(false); };
   /** the build steps in 3D, from wherever the person is */
-  const openSteps3d = () => { setApp(null); setMem({ view: "none" }); setWide(false); setTab("3d"); setSide(false); };
+  const openSteps3d = () => { setApp(null); setHolo(false); setMem({ view: "none" }); setWide(false); setTab("3d"); setSide(false); };
   const TABS = ["3d", "spec", "code", "tools", "shop"] as const;
   // Ctrl+K / ⌘K opens the command bar; 1 to 5 switch the stage tabs; / jumps to the message box
   useEffect(() => {
@@ -958,7 +981,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   ]), [cmdOpen, chats, projects, chatId]); // eslint-disable-line react-hooks/exhaustive-deps
   const commands: Cmd[] = [
     ...found,
-    ...TABS.map((k, i) => ({ id: `tab-${k}`, label: t("cmd.show", { what: t(`ws.tab.${k}` as Key) }), hint: String(i + 1), run: () => { closePanel(); setPeek(true); setTab(k); } })),
+    ...TABS.map((k, i) => ({ id: `tab-${k}`, label: t("cmd.show", { what: t(`ws.tab.${k}` as Key) }), hint: String(i + 1), run: () => { closePanel(); setHolo(false); setPeek(true); setTab(k); } })),
     { id: "ask", label: t("cmd.ask"), hint: "/", run: () => askRef.current?.focus() },
     { id: "coach", label: t("bc.start"), hint: t("bc.startHint"), run: () => void startCoach() },
     ...(["builder", "design_lab", "repair_call", "redesign", "inspection", "library"] as const).map((id) => ({ id: `app-${id}`, label: t(`ws.app.${id}` as Key), hint: t(`ws.app.${id}.d` as Key), run: () => openApp(id) })),
@@ -1091,7 +1114,8 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
               <div className="ws-fix-holo">
                 <Suspense fallback={<div className="xv xv-wait"><span className="lab-spin" aria-hidden /></div>}>
                   <HoloSteps key={`${chatId}:${device}`} device={device} steps={w.repair?.steps ?? []} ask pro={w.repair?.pro}
-                    at={Math.max(1, (w.repair?.steps ?? []).findIndex((x) => !x.done) + 1 || (w.repair?.steps.length ?? 1))} words={w.repair?.diagnosis ? [w.repair.diagnosis] : []} />
+                    at={Math.max(1, (w.repair?.steps ?? []).findIndex((x) => !x.done) + 1 || (w.repair?.steps.length ?? 1))} words={w.repair?.diagnosis ? [w.repair.diagnosis] : []}
+                    onClose={holo && w.project ? () => setHolo(false) : undefined} />
                 </Suspense>
               </div>
               <div className="ws-fix-bar">

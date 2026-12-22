@@ -55,6 +55,7 @@ TOPIC_AR_EVENTS = "rmx.ar"
 TOPIC_ASK = "rmx.ask"  # app -> agent: circle to ask, "what next?"
 TOPIC_DIAGRAM = "rmx.diagram"  # agent -> app: labelled diagram on a still
 TOPIC_NOTES = "rmx.notes"  # agent -> app: the call notes so far
+TOPIC_HOLO = "rmx.holo"  # agent -> app: open the hologram of the device
 TOPIC_PARTS = "rmx.parts"  # agent -> app: shopping searches for parts
 
 
@@ -281,6 +282,19 @@ class Mechanic(Agent):
         await self.publish(TOPIC_3D, {"product_id": product.id, "procedure_id": proc.id, "step_id": st.id,
                                       "highlight": st.highlight, "move": st.move, "hide": st.hide,
                                       "caption": st.text, "illustrative": product.illustrative_3d})
+
+    @function_tool
+    async def show_hologram(self, context: RunContext) -> str:
+        """Open the 3D hologram of the device on the user's screen. It acts out the current allowed step."""
+        s = self.state.ui_state()
+        if s["risk_level"] == "red" or s["hazard"] or s["escalated"]:
+            return "BLOCKED: no hologram, because this job is for a professional. Say so kindly."
+        if not s["device"]:
+            return "Call identify_device first, then show_hologram again."
+        await self.publish(TOPIC_HOLO, {"open": True})
+        if any(x["status"] == "active" for x in s["steps"]):
+            return "The hologram is open and acts out the current step. Say in one sentence what to watch for."
+        return "The hologram is open and shows the device pulled apart. Each step plays on it once propose_step allows it."
 
     # ------------------------------------------------------------- expert mode
     @function_tool
