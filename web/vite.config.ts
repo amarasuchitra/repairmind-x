@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     // The token server runs on :8000 during development.
-    proxy: { "/api": "http://localhost:8000" },
+    // xfwd tells it which device a request really came from: laptop access answers only to this computer.
+    proxy: { "/api": { target: "http://localhost:8000", changeOrigin: true, xfwd: true } },
   },
 });

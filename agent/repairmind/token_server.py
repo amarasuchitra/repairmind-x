@@ -24,6 +24,7 @@ from .expert import products as expert_products
 from .inspection.api import router as inspection_router
 from .guide.api import router as guide_router
 from .lab.api import router as lab_router
+from .laptop.api import links as github_router, router as laptop_router
 from .library.api import router as library_router
 from .redesign.api import router as redesign_router
 from .upgrade.api import router as upgrade_router
@@ -70,6 +71,8 @@ def health() -> dict:
 app.include_router(inspection_router)
 app.include_router(guide_router)
 app.include_router(lab_router)
+app.include_router(laptop_router)
+app.include_router(github_router)
 app.include_router(library_router)
 app.include_router(redesign_router)
 app.include_router(upgrade_router)

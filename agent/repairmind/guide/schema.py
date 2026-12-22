@@ -36,6 +36,8 @@ Tool = Literal[
     "check_build_photo",    # check the person's latest photo of their real build against the wiring list
     "show_buy_list",        # the parts list with quantities, prices and where to buy
     "export_build_pack",    # download everything needed to build it: wiring table, code, parts, steps, tests
+    "read_github",          # url, path: read a public GitHub link (front page, folder or file)
+    "use_laptop",           # action and its arguments: Git projects and apps on the person's laptop
 ]
 
 Stage = Literal["chat", "fix", "idea", "understand", "plan", "design", "simulate", "body", "build", "done"]

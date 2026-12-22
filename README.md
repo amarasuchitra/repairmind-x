@@ -339,6 +339,24 @@ Uploading uses `arduino-cli` on the computer that runs the agent (see `RMX_ARDUI
 It only ever writes the sketch into its own folder under `sessions/builds/` and runs fixed `arduino-cli` commands.
 It does not control anything else on the computer.
 
+## Laptop access
+
+The assistant can use the computer RepairMind runs on: its Git projects and its apps. It is off until you turn on **Laptop access** in the side bar (or tap **Turn on** when it first asks).
+
+| | What | Your tap needed |
+|---|---|---|
+| Look | List projects, status, history, branches, changes, read and search files Git tracks, list apps | No |
+| Do | Open an app, project folder, file or web page; commit, push, pull, make or switch a branch, clone | Every time, on a card that shows exactly what will run |
+
+- **A misheard sound can't do anything by itself.** The voice can only put a card on the screen. The approval goes from your tap to the server and never through the AI model. A card works once, for three minutes, and what runs is what it showed: if the branch or commits changed meanwhile, it stops.
+- **Only on the laptop itself.** Requests from a phone or another computer on the Wi-Fi are refused, and so are other websites (`agent/repairmind/laptop/api.py`).
+- **Files that usually hold passwords or keys** (`.env`, `*.pem`, `credentials.json`...) are never read, shown in a diff or committed. The match is by file name, so a password typed into a normal file is not caught.
+- **What it reads is sent to the AI model** that answers you.
+- **It can't** click or type inside other apps, run other commands, edit files or force-push. Opening apps works on Windows only.
+- Settings in `agent/.env`: `RMX_LAPTOP=0` removes it; `RMX_LAPTOP_FOLDERS` picks the folders to look for projects in.
+
+It can also read public GitHub links (front page, folders and files) without laptop access.
+
 ## Run it
 
 You need: a free LiveKit Cloud project (URL, API key, secret) and a free Google AI Studio API key. That's all; the app runs entirely on free tiers.
