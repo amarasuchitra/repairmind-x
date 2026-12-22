@@ -24,8 +24,8 @@ $t = Esc $env:RMX_POP_TITLE; $b = Esc $env:RMX_POP_BODY; $u = Esc $env:RMX_POP_U
 $x = New-Object Windows.Data.Xml.Dom.XmlDocument
 $x.LoadXml("<toast scenario='reminder' activationType='protocol' launch='$u'><visual><binding template='ToastGeneric'><text>$t</text><text>$b</text></binding></visual><actions><action content='Open RepairMind' activationType='protocol' arguments='$u'/><action content='Close' activationType='system' arguments='dismiss'/></actions><audio src='ms-winsoundevent:Notification.Reminder'/></toast>")
 $n = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe')
-$set = try { "$($n.Setting)" } catch { 'Enabled' }
-if ($set -ne 'Enabled') { [Console]::Error.Write("notifications are off in Windows settings ($set)"); exit 3 }
+$set = try { "$($n.Setting)" } catch { '' }  # empty until Windows has shown a first pop-up from this app
+if ($set -like 'Disabled*') { [Console]::Error.Write("notifications are off in Windows settings ($set)"); exit 3 }
 $n.Show((New-Object Windows.UI.Notifications.ToastNotification $x))
 """
 

@@ -185,6 +185,11 @@ def test_the_words_never_become_part_of_the_command(monkeypatch):
     assert api.everything()["popups"] is False and "off" in api.everything()["popup_problem"]
 
 
+def test_only_a_disabled_setting_stops_the_pop_up():
+    # before its first pop-up, Windows has no setting for the app and answers with nothing at all
+    assert "$set -like 'Disabled*'" in popup.SCRIPT and "-ne 'Enabled'" not in popup.SCRIPT
+
+
 def test_the_assistant_knows_the_time_and_the_list(monkeypatch):
     store.act("add", {"text": "Order belt", "day": "tomorrow"})
     seen = []
