@@ -26,8 +26,8 @@ def place(tmp_path, monkeypatch):
     robot.mkdir(parents=True)
     run(tmp_path, "init", "-q", "--bare", "-b", "main", "hub.git")
     run(robot, "init", "-q", "-b", "main")
-    (robot / "main.py").write_text("speed = 1\n")
-    (robot / ".env").write_text("KEY=hunter2\n")
+    (robot / "main.py").write_text("speed = 1\n", encoding="utf-8")
+    (robot / ".env").write_text("KEY=hunter2\n", encoding="utf-8")
     run(robot, "add", "-A")
     run(robot, "commit", "-qm", "first")
     run(robot, "remote", "add", "origin", str(tmp_path / "hub.git"))
@@ -75,7 +75,7 @@ def test_off_until_turned_on(client, desk, place, monkeypatch):
 
 
 def test_looking_needs_no_card(desk, place):
-    (place / "main.py").write_text("speed = 2\n")
+    (place / "main.py").write_text("speed = 2\n", encoding="utf-8")
     assert "changed: main.py" in desk.do("git_status", {"project": "Robot"})
     assert "+speed = 2" in desk.do("git_diff", {"project": "robot"})
     assert "first" in desk.do("git_log", {"project": "robot"})
@@ -85,8 +85,8 @@ def test_looking_needs_no_card(desk, place):
 
 
 def test_passwords_are_never_read_shown_or_committed(desk, place):
-    (place / ".env").write_text("KEY=hunter3\n")
-    (place / "main.py").write_text("speed = 2\n")
+    (place / ".env").write_text("KEY=hunter3\n", encoding="utf-8")
+    (place / "main.py").write_text("speed = 2\n", encoding="utf-8")
     assert "hunter" not in desk.do("git_diff", {"project": "robot"})
     assert "hunter" not in desk.do("search_files", {"project": "robot", "text": "hunter"}).replace('"hunter"', "")
     with pytest.raises(LaptopError, match="passwords"):
@@ -100,10 +100,17 @@ def test_passwords_are_never_read_shown_or_committed(desk, place):
         assert not projects.is_secret(name)
 
 
+def _link(place, target):
+    try:
+        (place / "link.txt").symlink_to(target)
+    except OSError:
+        pytest.skip("Windows needs developer mode to make links")
+
+
 def test_reading_stays_inside_the_project(desk, place, tmp_path):
-    (tmp_path / "private.txt").write_text("no")
-    (place / "link.txt").symlink_to(tmp_path / "private.txt")
-    (place / "new.txt").write_text("not tracked")
+    (tmp_path / "private.txt").write_text("no", encoding="utf-8")
+    _link(place, tmp_path / "private.txt")
+    (place / "new.txt").write_text("not tracked", encoding="utf-8")
     run(place, "add", "link.txt")
     for f in ("../../private.txt", str(tmp_path / "private.txt"), "link.txt", "new.txt", ".git/config"):
         with pytest.raises(LaptopError):
@@ -111,12 +118,12 @@ def test_reading_stays_inside_the_project(desk, place, tmp_path):
 
 
 def test_commit_and_push_wait_for_the_tap(desk, place, tmp_path):
-    (place / "main.py").write_text("speed = 2\n")
-    (place / "extra file.py").write_text("x = 1\n")
+    (place / "main.py").write_text("speed = 2\n", encoding="utf-8")
+    (place / "extra file.py").write_text("x = 1\n", encoding="utf-8")
     ask = desk.do("git_commit", {"project": "robot", "message": "--amend"})
     assert {"main.py", "extra file.py"} <= set(ask.lines)
     assert run(place, "log", "--format=%s") == "first"  # asking changes nothing
-    (place / "later.py").write_text("y = 1\n")  # made after the card, so it wasn't on it
+    (place / "later.py").write_text("y = 1\n", encoding="utf-8")  # made after the card, so it wasn't on it
     assert "Committed 2 files" in desk.answer(ask.id, True)
     assert run(place, "log", "--format=%s").splitlines() == ["--amend", "first"]
     assert "later.py" in run(place, "status", "--porcelain")
@@ -131,7 +138,7 @@ def test_commit_and_push_wait_for_the_tap(desk, place, tmp_path):
 
 
 def test_saying_no_waiting_too_long_or_turning_off_does_nothing(desk, place):
-    (place / "main.py").write_text("speed = 2\n")
+    (place / "main.py").write_text("speed = 2\n", encoding="utf-8")
     a = {"project": "robot", "message": "m"}
     assert "Nothing was done" in desk.answer(desk.do("git_commit", a).id, False)
     late = desk.do("git_commit", a)
@@ -147,7 +154,7 @@ def test_saying_no_waiting_too_long_or_turning_off_does_nothing(desk, place):
 
 def test_push_stops_if_the_project_moved_on(desk, place):
     push = desk.do("git_push", {"project": "robot"})
-    (place / "main.py").write_text("speed = 3\n")
+    (place / "main.py").write_text("speed = 3\n", encoding="utf-8")
     run(place, "commit", "-qam", "unseen")
     with pytest.raises(LaptopError, match="changed since"):
         desk.answer(push.id, True)
@@ -155,7 +162,7 @@ def test_push_stops_if_the_project_moved_on(desk, place):
 
 def test_pull_and_branches(desk, place, tmp_path):
     run(tmp_path, "clone", "-q", "hub.git", "other")
-    (tmp_path / "other" / "b.py").write_text("b\n")
+    (tmp_path / "other" / "b.py").write_text("b\n", encoding="utf-8")
     run(tmp_path / "other", "add", "-A")
     run(tmp_path / "other", "commit", "-qm", "theirs")
     run(tmp_path / "other", "push", "-q")
@@ -196,7 +203,7 @@ def test_apps_come_from_the_start_menu_only(desk, monkeypatch):
 
 
 def test_files_and_links_that_could_run_something_are_refused(desk, place):
-    (place / "go.bat").write_text("x")
+    (place / "go.bat").write_text("x", encoding="utf-8")
     run(place, "add", "go.bat")
     with pytest.raises(LaptopError, match="could run"):
         desk.do("open_file", {"project": "robot", "file": "go.bat"})
