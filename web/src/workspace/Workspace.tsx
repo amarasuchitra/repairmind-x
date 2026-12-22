@@ -22,8 +22,8 @@ const GuideLive = lazy(() => import("./GuideLive.tsx").then((m) => ({ default: m
 const BuildCall = lazy(() => import("./BuildCall.tsx").then((m) => ({ default: m.BuildCall })));
 import type { ShellSpec } from "../sim/shell.ts";
 import { buildPack, buyCsv, buyList, buyText, readings, toolsFor, wireList, wiresText, type ToolLine } from "./precision.ts";
-import { APPS, isApp, type AppId } from "./apps.ts";
-import { chatsIn, newId, parseChats, parseProjects, parseRepair, repairFrom, touch, type ChatMeta, type ProjectKind, type ProjectMeta, type Repair } from "./chats.ts";
+import { APPS, NAV, isApp, type AppId } from "./apps.ts";
+import { KINDS, chatsIn, heldWork, newId, parseChats, parseProjects, parseRepair, repairFrom, touch, type ChatMeta, type ProjectKind, type ProjectMeta, type Repair } from "./chats.ts";
 import { KindIcon, Sidebar } from "./Sidebar.tsx";
 import { analyze, short, type Report } from "../build/engine.ts";
 import { BY_ID } from "../build/parts.ts";
@@ -117,6 +117,35 @@ function unstash(id: string | null) {
   for (const k of SHARED) rawSet(k, snap[k] ?? null);
 }
 
+/** The newest list on this computer (another tab may have added to it), or the one in hand when nothing can be stored. */
+const newest = <T,>(k: string, parse: (raw: string | null) => T[], inHand: T[]): T[] => (rawGet(k) === null ? inHand : read(k, parse));
+
+/** Put the active chat away, listing it if it holds work but was never typed in. */
+function putAway(id: string) {
+  stash(id);
+  const chats = read(CHATS, parseChats);
+  if (chats.some((c) => c.id === id)) return;
+  let snap = {};
+  try { snap = JSON.parse(rawGet(SNAP(id)) ?? "{}"); } catch { /* nothing kept */ }
+  const title = heldWork(snap, { project: PROJECT, repair: REPAIR });
+  if (title) write(CHATS, touch(chats, id, title, "", rawGet(ACTIVE_IN), Date.now()));
+  else rawSet(SNAP(id), null);
+}
+
+const OPENED = "rmx.opened";
+/** Opening the app starts on the home window with a new chat; the last one waits in Recents. A reload stays put. */
+function startFresh() {
+  try {
+    if (sessionStorage.getItem(OPENED)) return;
+    sessionStorage.setItem(OPENED, "1");
+  } catch { return; }
+  const last = rawGet(ACTIVE);
+  if (last) putAway(last);
+  unstash(null);
+  rawSet(ACTIVE, newId("c"));
+  rawSet(ACTIVE_IN, null);
+}
+
 interface World {
   memory: Memory;
   project: Project | null;
@@ -194,7 +223,10 @@ export interface WorkspaceProps {
  */
 export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onTour, profile }: WorkspaceProps) {
   const { t, auto, lang, speech, choice } = useI18n();
-  const [chats, setChats] = useState<ChatMeta[]>(() => read(CHATS, parseChats));
+  const [chats, setChats] = useState<ChatMeta[]>(() => {
+    if (!initialApp && !callNow) startFresh();
+    return read(CHATS, parseChats);
+  });
   const [projects, setProjects] = useState<ProjectMeta[]>(() => read(PROJECTS, parseProjects));
   const [making, setMaking] = useState<ProjectKind | null>(null);
   const [chatId, setChatId] = useState<string>(() => {
@@ -206,8 +238,37 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   });
   const [projectId, setProjectId] = useState<string | null>(() =>
     read(CHATS, parseChats).find((c) => c.id === rawGet(ACTIVE))?.project ?? rawGet(ACTIVE_IN));
+  const projectNow = useRef(projectId);
+  projectNow.current = projectId;
   const chatNow = useRef(chatId);
   chatNow.current = chatId;
+  /** the kind of work picked on the home window, and whether the example is open instead of it */
+  const [pick, setPick] = useState<ProjectKind | null>(null);
+  const [peek, setPeek] = useState(false);
+  /**
+   * Two tabs share one set of working keys. Before this tab writes, it makes sure they hold its own chat: the other
+   * tab's is put away first, so neither chat ends up with the other's work.
+   */
+  function claim() {
+    const other = rawGet(ACTIVE), mine = chatNow.current;
+    if (!other || other === mine) return;
+    putAway(other);
+    unstash(mine);
+    rawSet(ACTIVE, mine);
+    rawSet(ACTIVE_IN, projectNow.current);
+  }
+  const claimRef = useRef(claim);
+  claimRef.current = claim;
+  useEffect(() => {
+    const onFocus = () => { if (document.visibilityState === "visible") claimRef.current(); };
+    const onStore = (e: StorageEvent) => {
+      if (e.key === CHATS) setChats(read(CHATS, parseChats));
+      if (e.key === PROJECTS) setProjects(read(PROJECTS, parseProjects));
+    };
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("storage", onStore);
+    return () => { window.removeEventListener("focus", onFocus); window.removeEventListener("storage", onStore); };
+  }, []);
   const W = useRef<World>(loadWorld());
   const [app, setApp] = useState<AppId | null>(initialApp);
   const [wide, setWide] = useState(false);
@@ -289,6 +350,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   const report = useMemo<Report | null>(() => (w.project ? analyze(w.project) : null), [w.project]);
 
   function set(patch: Partial<World>) {
+    claim();
     Object.assign(W.current, patch);
     if ("project" in patch) write(PROJECT, W.current.project);
     if ("idea" in patch) write(IDEA, W.current.idea);
@@ -298,6 +360,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     render();
   }
   function setMem(patch: Partial<Memory>) {
+    claim();
     W.current.memory = { ...W.current.memory, ...patch };
     write(MEMORY, W.current.memory);
     render();
@@ -487,6 +550,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     return [
       `\n\nSCREEN: panel open: ${app ?? (W.current.memory.view !== "none" ? `view ${W.current.memory.view}` : "none")}. Live repair call: ${call ? "in progress" : "not running"}.`,
       here ? `This chat is in their ${here.kind === "inspect" ? "manufacturing checks" : here.kind} project "${here.name}".` : "",
+      !here && pick ? `On the home window they chose: ${pick === "inspect" ? "manufacturing checks" : pick}.` : "",
       W.current.repair ? `Repair: ${W.current.repair.device}${W.current.repair.diagnosis ? `, diagnosis: ${W.current.repair.diagnosis}` : ""}.` : "",
       ph ? `Latest photo: ${ph.name}.` : "No photo sent yet.",
       check ? `Last photo check: ${check.summary}; power on: ${check.power_on ? "yes" : "not yet"}.` : "",
@@ -530,6 +594,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   async function startCoach() {
     const p = w.project ?? SAMPLE;
     setCoachNote("");
+    setPeek(true);
     try {
       const res = await fetch("/api/token", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -630,12 +695,13 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   // --- chats --------------------------------------------------------------------------------------------------------
 
   function touchChat(firstWords: string) {
-    setChats((list) => { const next = touch(list, chatId, firstWords, t("ws.untitled"), projectId, Date.now()); write(CHATS, next); return next; });
+    setChats((list) => { const next = touch(newest(CHATS, parseChats, list), chatId, firstWords, t("ws.untitled"), projectId, Date.now()); write(CHATS, next); return next; });
   }
   /** Open a chat, or start one (on its own, or in a project). */
   function openChat(id: string | null, inProject: ProjectMeta | null, keep = true) {
     try { speechSynthesis.cancel(); } catch { /* no speech */ }
-    if (keep) stash(chatId);
+    claim();
+    if (keep) { putAway(chatId); setChats((list) => newest(CHATS, parseChats, list)); }
     const next = id ?? newId("c");
     unstash(id);
     rawSet(ACTIVE, next);
@@ -644,25 +710,25 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     setChatId(next); setProjectId(inProject?.id ?? null);
     // a live call belongs to the chat it was started in
     setCall(null); setCoach(null); setCoachBig(false); setSummaryRoom(null);
-    setPending([]); setError(null); setCheck(null); setApp(null); setWide(false); setSide(false); setText(""); setMaking(null);
+    setPending([]); setError(null); setCheck(null); setApp(null); setWide(false); setSide(false); setText(""); setMaking(null); setPick(null); setPeek(false);
     if (inProject?.kind === "inspect") openApp("inspection");
     render();
   }
   const projectOf = (id: string | null | undefined) => projects.find((p) => p.id === id) ?? null;
   function deleteChat(id: string) {
     rawSet(SNAP(id), null);
-    setChats((list) => { const next = list.filter((c) => c.id !== id); write(CHATS, next); return next; });
+    setChats((list) => { const next = newest(CHATS, parseChats, list).filter((c) => c.id !== id); write(CHATS, next); return next; });
     if (id === chatId) openChat(null, projectOf(projectId), false);
   }
   function createProject(kind: ProjectKind, name: string) {
     const p: ProjectMeta = { id: newId("p"), kind, name: name.slice(0, 80), at: Date.now() };
-    setProjects((list) => { const next = [p, ...list]; write(PROJECTS, next); return next; });
+    setProjects((list) => { const next = [p, ...newest(PROJECTS, parseProjects, list)]; write(PROJECTS, next); return next; });
     openChat(null, p);
   }
   function deleteProject(id: string) {
     for (const c of chatsIn(chats, id)) rawSet(SNAP(c.id), null);
-    setChats((list) => { const next = list.filter((c) => c.project !== id); write(CHATS, next); return next; });
-    setProjects((list) => { const next = list.filter((p) => p.id !== id); write(PROJECTS, next); return next; });
+    setChats((list) => { const next = newest(CHATS, parseChats, list).filter((c) => c.project !== id); write(CHATS, next); return next; });
+    setProjects((list) => { const next = newest(PROJECTS, parseProjects, list).filter((p) => p.id !== id); write(PROJECTS, next); return next; });
     if (id === projectId) openChat(null, null, false);
   }
 
@@ -862,6 +928,11 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   const welcomeBack = m.messages.length > 0 && !busy && m.messages[m.messages.length - 1].at < Date.now() - 30 * 60_000;
   const steps = report?.steps ?? [];
   const panelOpen = app !== null || view !== "none";
+  // a repair, in a repair project or found in a call, puts its hologram in the middle; anything else the build
+  const fixing = !w.project && (here?.kind === "repair" || (!here && !!w.repair));
+  // until there's something to show beside it, the conversation has the middle to itself: the home window
+  const home = !panelOpen && !fixing && !w.project && !here && !coach && !peek;
+  const fresh = home && !m.messages.length;
   const panelTitle = app ? t(`ws.app.${app}` as Key) : t(`gd.view.${view}` as Key);
   const closePanel = () => { if (app) setApp(null); else setMem({ view: "none" }); setWide(false); };
   /** the build steps in 3D, from wherever the person is */
@@ -873,38 +944,44 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdOpen((x) => !x); return; }
       if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || cmdOpen) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= TABS.length && !panelOpen) { setTab(TABS[n - 1]); return; }
+      if (n >= 1 && n <= TABS.length && !panelOpen && !home) { setTab(TABS[n - 1]); return; }
       if (e.key === "/") { e.preventDefault(); askRef.current?.focus(); }
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
-  }, [panelOpen, cmdOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [panelOpen, cmdOpen, home]); // eslint-disable-line react-hooks/exhaustive-deps
+  const found = useMemo<Cmd[]>(() => (!cmdOpen ? [] : [
+    ...projects.map((p, i) => ({ id: `p-${p.id}`, label: p.name, hint: t(`ws.kind.${p.kind}` as Key), deep: i > 1,
+      run: () => { const c = chatsIn(chats, p.id)[0]; openChat(c?.id ?? null, p); } })),
+    ...chats.map((c, i) => ({ id: `c-${c.id}`, label: c.title, hint: projects.find((p) => p.id === c.project)?.name ?? t("ws.search.chat"), deep: i > 3,
+      words: chatWords(c.id), run: () => { if (c.id !== chatId) openChat(c.id, projectOf(c.project)); else setSide(false); } })),
+  ]), [cmdOpen, chats, projects, chatId]); // eslint-disable-line react-hooks/exhaustive-deps
   const commands: Cmd[] = [
-    ...TABS.map((k, i) => ({ id: `tab-${k}`, label: t("cmd.show", { what: t(`ws.tab.${k}` as Key) }), hint: String(i + 1), run: () => { closePanel(); setTab(k); } })),
+    ...found,
+    ...TABS.map((k, i) => ({ id: `tab-${k}`, label: t("cmd.show", { what: t(`ws.tab.${k}` as Key) }), hint: String(i + 1), run: () => { closePanel(); setPeek(true); setTab(k); } })),
     { id: "ask", label: t("cmd.ask"), hint: "/", run: () => askRef.current?.focus() },
     { id: "coach", label: t("bc.start"), hint: t("bc.startHint"), run: () => void startCoach() },
     ...(["builder", "design_lab", "repair_call", "redesign", "inspection", "library"] as const).map((id) => ({ id: `app-${id}`, label: t(`ws.app.${id}` as Key), hint: t(`ws.app.${id}.d` as Key), run: () => openApp(id) })),
     ...(w.project ? [{ id: "pack", label: t("ws.pack"), run: () => downloadPack(w.project!) }] : []),
     { id: "new", label: t("ws.untitled"), run: () => openChat(null, null) },
+    { id: "tour", label: t("ws.tour"), run: onTour },
   ];
   const live = report ?? SAMPLE_REPORT;
   const flags = live.issues.filter((x) => x.level === "fix" || x.level === "block").length + live.issues.filter((x) => x.level === "warn").length;
   const name = profile && !profile.guest ? profile.name.split(" ")[0] : "";
-  // a repair, in a repair project or found in a call, puts its hologram in the middle; anything else the build
-  const fixing = !w.project && (here?.kind === "repair" || (!here && !!w.repair));
   const device = w.repair?.device ?? here?.name ?? "";
   // the step card follows the person's own build, or walks through the example until they start one
   const stepList = w.project ? steps : SAMPLE_REPORT.steps;
   const stepAt = w.project ? Math.min(Math.max(1, m.step || 1), Math.max(1, steps.length)) : sampleStep;
 
   return (
-    <div className={`ws${panelOpen ? " ws-panel-open" : ""}${wide && panelOpen ? " ws-wide" : ""}${side ? " ws-side-open" : ""}${fixing && !panelOpen ? " ws-fixing" : ""}`}
+    <div className={`ws${panelOpen ? " ws-panel-open" : ""}${wide && panelOpen ? " ws-wide" : ""}${side ? " ws-side-open" : ""}${fixing && !panelOpen ? " ws-fixing" : ""}${home ? " ws-home" : ""}${fresh ? " ws-fresh" : ""}`}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void attach(Array.from(e.dataTransfer.files)); } }}>
 
       <aside className="ws-side" aria-label={t("ws.menu")}>
         <div className="ws-side-top">
-          <a className="ws-brand" href="#" onClick={(e) => { e.preventDefault(); onTour(); }} aria-label={t("ws.tour")}>
+          <a className="ws-brand" href="#" onClick={(e) => { e.preventDefault(); openChat(null, null); }} aria-label={t("ws.goHome")}>
             <Logo size={34} />
             <span><b>RepairMind <em>X</em></b><small>{t("ws.tagline")}</small></span>
           </a>
@@ -914,7 +991,8 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
         <Sidebar chats={chats} projects={projects} chatId={chatId} projectId={projectId} app={app} making={making} onMaking={setMaking}
           onNewChat={(p) => openChat(null, projectOf(p))}
           onOpenChat={(c) => (c.id === chatId ? (setApp(null), setSide(false), here?.kind === "inspect" && openApp("inspection")) : openChat(c.id, projectOf(c.project)))}
-          onDeleteChat={deleteChat} onCreate={createProject} onDeleteProject={deleteProject} onApp={(id) => openApp(app === id ? null : id)} />
+          onDeleteChat={deleteChat} onCreate={createProject} onDeleteProject={deleteProject} onApp={(id) => openApp(app === id ? null : id)}
+          onSearch={() => { setSide(false); setCmdOpen(true); }} onTour={onTour} />
 
         <div className="ws-side-foot">
           <div className="ws-badge">
@@ -936,7 +1014,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
           <span className={`ws-status ${ready ? "on" : ready === false ? "off" : ""}`} role="status">
             <i aria-hidden />{ready ? t("ws.online") : ready === false ? t("ws.offline") : t("ws.checking")}
           </span>
-          {!fixing && here?.kind !== "inspect" && <dl className="ws-readout ws-only-roomy" aria-label={t("ro.title")} title={w.project ? undefined : t("xv.example")}>
+          {!fixing && !home && here?.kind !== "inspect" && <dl className="ws-readout ws-only-roomy" aria-label={t("ro.title")} title={w.project ? undefined : t("xv.example")}>
             <div><dt>{t("ro.parts")}</dt><dd>{(w.project ?? SAMPLE).parts.length}</dd></div>
             <div><dt>{t("ro.draw")}</dt><dd>{live.draw.mA}<small>mA</small></dd></div>
             <div><dt>{t("ro.peak")}</dt><dd>{live.draw.peakmA}<small>mA</small></dd></div>
@@ -963,7 +1041,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
           <span className="ws-avatar" title={profile?.name ?? t("ws.guest")} aria-label={profile?.name ?? t("ws.guest")}>{initials(profile?.guest ? "" : profile?.name ?? "") || <PersonIcon />}</span>
         </header>
 
-        <section className="ws-stage" aria-label={panelOpen ? panelTitle : t("xv.title")}>
+        {!home && <section className="ws-stage" aria-label={panelOpen ? panelTitle : t("xv.title")}>
           {saveAsked && (
             <div className="bc-ask" role="alert">
               <span>{t("bc.saveAsk")}</span>
@@ -1048,9 +1126,9 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
               </div>
             </>
           )}
-        </section>
+        </section>}
 
-        {!panelOpen && !fixing && (
+        {!panelOpen && !fixing && !home && (
           <div className="ws-dock">
             {coach ? (
               <Suspense fallback={<section className="ws-card ws-camcard"><span className="lab-spin" aria-hidden /></section>}>
@@ -1099,12 +1177,12 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
             {!m.messages.length && (
               <div className="ws-hello">
                 <h1>{name ? t("home.hiName", { hi: t(greeting()), name }) : t(greeting())}</h1>
-                <p>{t("gd.hello")}</p>
-                <div className="ws-starters">
+                <p>{home ? t("home.ask") : t("gd.hello")}</p>
+                {!home && <div className="ws-starters">
                   <button className="lab-chip" onClick={() => void talk(t("ws.start.build.say"))}>{t("ws.try.build")}</button>
                   <button className="lab-chip" onClick={() => openApp("repair_call")}>{t("ws.try.repair")}</button>
                   <button className="lab-chip" onClick={() => openApp("inspection")}>{t("ws.try.inspect")}</button>
-                </div>
+                </div>}
               </div>
             )}
             {m.messages.map((x, i) => x.role === "tool" ? (
@@ -1162,7 +1240,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
                   <button type="button" onClick={(e) => { closeDetails(e); void captureScreen(); }}>{t("ws.screen")}</button>
                 </div>
               </details>
-              <textarea ref={askRef} rows={1} value={shown} maxLength={3000} placeholder={t("gd.ph")} aria-label={t("gd.ph")}
+              <textarea ref={askRef} rows={1} value={shown} maxLength={3000} placeholder={fresh ? t(pick ? `ws.make.${pick}` as Key : "home.ph") : t("gd.ph")} aria-label={t("gd.ph")}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void talk(shown); } }} />
               <MicButton label=" " onInterim={setInterim}
@@ -1170,6 +1248,12 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
               <button type="submit" className="ws-send" aria-label={t("gd.send")} disabled={!!busy || (!shown.trim() && !pending.length)}>↑</button>
             </div>
           </form>
+          {fresh && (
+            <HomeChoices pick={pick} onPick={(k) => { setPick(k); if (k) askRef.current?.focus(); }}
+              onSay={(s) => { setText(s); askRef.current?.focus(); }}
+              onOpen={openApp} onExample={() => { setTab("3d"); setPeek(true); }}
+              onProject={(k) => { setMaking(k); if (window.innerWidth <= 1240) setSide(true); }} />
+          )}
           <input ref={fileIn} type="file" hidden multiple accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.json,.stl,.obj,.step,.stp,.dxf,.ino,.c,.cpp,.h,.py"
             onChange={(e) => { void attach(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
           <input ref={folderIn} type="file" hidden multiple {...{ webkitdirectory: "", directory: "" }}
@@ -1531,6 +1615,53 @@ function Library() {
           {hits.map((h) => <li key={h.ref}><b>{h.title}</b><small>{h.source}</small><p>{h.text}</p></li>)}
         </ol>
       )}
+    </div>
+  );
+}
+
+/** What was said in a chat, so search finds it by more than its title. */
+function chatWords(id: string): string {
+  try {
+    const snap = JSON.parse(rawGet(SNAP(id)) ?? "{}") as Record<string, string | null>;
+    return parseMemory(snap[MEMORY] ?? null).messages.filter((x) => x.role !== "tool").map((x) => x.text).join(" ");
+  } catch { return ""; }
+}
+
+/** The choice of work on the home window. Picking one keeps the message box and offers ways to start under it. */
+function HomeChoices({ pick, onPick, onSay, onOpen, onExample, onProject }: {
+  pick: ProjectKind | null; onPick: (k: ProjectKind | null) => void; onSay: (s: string) => void;
+  onOpen: (id: AppId) => void; onExample: () => void; onProject: (k: ProjectKind) => void;
+}) {
+  const { t } = useI18n();
+  if (!pick) {
+    return (
+      <div className="ws-choices" role="group" aria-label={t("ws.home.choose")}>
+        {KINDS.map((k) => (
+          <button key={k} className="ws-choice" onClick={() => onPick(k)}>
+            <KindIcon id={k} size={20} /><b>{t(`ws.kind.${k}` as Key)}</b><small>{t(`ws.home.${k}.d` as Key)}</small>
+          </button>
+        ))}
+        {NAV.map((id) => (
+          <button key={id} className="ws-choice" onClick={() => onOpen(id)}>
+            <KindIcon id="tool" size={20} /><b>{t(`ws.app.${id}` as Key)}</b><small>{t(`ws.app.${id}.d` as Key)}</small>
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="ws-picked" role="group" aria-label={t(`ws.kind.${pick}` as Key)}>
+      <div className="ws-picked-head">
+        <KindIcon id={pick} /><b>{t(`ws.kind.${pick}` as Key)}</b>
+        <button className="lab-link" onClick={() => onPick(null)}>{t("ws.home.back")}</button>
+      </div>
+      {[1, 2].map((n) => { const s = t(`ws.home.${pick}.${n}` as Key); return <button key={n} className="ws-idea" onClick={() => onSay(s)}>{s}</button>; })}
+      <div className="ws-picked-go">
+        {pick === "build" && <button className="lab-btn" onClick={onExample}>{t("ws.home.example")}</button>}
+        {pick === "repair" && <button className="lab-btn solid" onClick={() => onOpen("repair_call")}>{t("ws.app.repair_call")}</button>}
+        {pick === "inspect" && <button className="lab-btn solid" onClick={() => onOpen("inspection")}>{t("ws.app.inspection")}</button>}
+        <button className="lab-btn" onClick={() => onProject(pick)}>{t("ws.home.project")}</button>
+      </div>
     </div>
   );
 }

@@ -6,6 +6,10 @@ export interface Cmd {
   label: string;
   /** shown on the right, like a menu: the group or the key that does it */
   hint?: string;
+  /** more text to find it by, not shown */
+  words?: string;
+  /** only listed once something is typed */
+  deep?: boolean;
   run: () => void;
 }
 
@@ -20,7 +24,7 @@ export function CommandBar({ open, onClose, commands }: { open: boolean; onClose
   const input = useRef<HTMLInputElement>(null);
   const list = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return commands.filter((c) => words.every((w) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(w)));
+    return commands.filter((c) => (words.length > 0 || !c.deep) && words.every((w) => `${c.label} ${c.hint ?? ""} ${c.words ?? ""}`.toLowerCase().includes(w)));
   }, [q, commands]);
 
   useEffect(() => { if (open) { setQ(""); setAt(0); setTimeout(() => input.current?.focus(), 0); } }, [open]);

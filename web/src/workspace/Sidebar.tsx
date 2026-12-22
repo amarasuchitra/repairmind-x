@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useI18n } from "../i18n";
 import type { Key } from "../i18n/en";
-import { APPS, type AppId } from "./apps.ts";
+import { APPS, NAV, type AppId } from "./apps.ts";
 import { KINDS, chatsIn, type ChatMeta, type ProjectKind, type ProjectMeta } from "./chats.ts";
 
 const D: Record<string, string> = {
@@ -9,13 +9,15 @@ const D: Record<string, string> = {
   repair: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z",
   inspect: "M4 6h16M4 12h10M4 18h7M17 15l2 2 3-4",
   chat: "M4 5h16v11H9l-5 4z",
+  search: "M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM20 20l-4.2-4.2",
+  tool: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
 };
-export function KindIcon({ id, size = 17 }: { id: ProjectKind | "chat"; size?: number }) {
+export function KindIcon({ id, size = 17 }: { id: ProjectKind | "chat" | "search" | "tool"; size?: number }) {
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={D[id]} /></svg>;
 }
 
-/** New chat, projects (for building, repairing or manufacturing checks) and recent chats; the other tools fold away. */
-export function Sidebar({ chats, projects, chatId, projectId, app, making, onMaking, onNewChat, onOpenChat, onDeleteChat, onCreate, onDeleteProject, onApp }: {
+/** New chat, search, projects (for building, repairing or manufacturing checks) and recent chats; the other tools fold away. */
+export function Sidebar({ chats, projects, chatId, projectId, app, making, onMaking, onNewChat, onOpenChat, onDeleteChat, onCreate, onDeleteProject, onApp, onSearch, onTour }: {
   chats: ChatMeta[]; projects: ProjectMeta[]; chatId: string; projectId: string | null; app: AppId | null;
   /** the kind of project being named right now */
   making: ProjectKind | null;
@@ -26,6 +28,8 @@ export function Sidebar({ chats, projects, chatId, projectId, app, making, onMak
   onCreate: (kind: ProjectKind, name: string) => void;
   onDeleteProject: (id: string) => void;
   onApp: (id: AppId) => void;
+  onSearch: () => void;
+  onTour: () => void;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState("");
@@ -42,6 +46,10 @@ export function Sidebar({ chats, projects, chatId, projectId, app, making, onMak
   return (
     <>
       <button className="ws-newchat" onClick={() => onNewChat(null)}><b aria-hidden>＋</b>{t("ws.untitled")}</button>
+      <div className="ws-nav">
+        <button onClick={onSearch}><KindIcon id="search" /><span>{t("ws.search")}</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button>
+        {NAV.map((id) => <button key={id} className={app === id ? "on" : ""} title={t(`ws.app.${id}.d` as Key)} onClick={() => onApp(id)}><KindIcon id="tool" /><span>{t(`ws.app.${id}` as Key)}</span></button>)}
+      </div>
       <nav className="ws-chats" aria-label={t("ws.menu")}>
         <span className="ws-label">{t("ws.projects")}</span>
         {KINDS.map((k) => {
@@ -93,7 +101,8 @@ export function Sidebar({ chats, projects, chatId, projectId, app, making, onMak
         {!chats.length && <p className="ws-none">{t("ws.noChats")}</p>}
         <details className="ws-more">
           <summary>{t("ws.moreTools")}</summary>
-          {APPS.map((id) => <button key={id} className={app === id ? "on" : ""} title={t(`ws.app.${id}.d` as Key)} onClick={() => onApp(id)}>{t(`ws.app.${id}` as Key)}</button>)}
+          {APPS.filter((id) => !NAV.includes(id)).map((id) => <button key={id} className={app === id ? "on" : ""} title={t(`ws.app.${id}.d` as Key)} onClick={() => onApp(id)}>{t(`ws.app.${id}` as Key)}</button>)}
+          <button onClick={onTour}>{t("ws.tour")}</button>
         </details>
       </nav>
     </>

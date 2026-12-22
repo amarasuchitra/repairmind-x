@@ -31,6 +31,14 @@ export function touch(chats: ChatMeta[], id: string, words: string, untitled: st
   return [chat, ...chats.filter((c) => c.id !== id)].filter((c) => c.project || ++loose <= LOOSE_KEPT);
 }
 
+/** The name for a chat that was never typed in but holds work (a canvas or a repair), or "" when there's nothing to keep. */
+export function heldWork(snap: Record<string, string | null>, keys: { project: string; repair: string }): string {
+  const get = (k: string) => { try { return JSON.parse(snap[k] ?? "null"); } catch { return null; } };
+  const p = get(keys.project), r = get(keys.repair);
+  if (Array.isArray(p?.parts) && p.parts.length) return String(p.name || p.product?.name || "Build");
+  return typeof r?.device === "string" ? r.device : "";
+}
+
 export const chatsIn = (chats: ChatMeta[], project: string) => chats.filter((c) => c.project === project);
 
 /** A repair kept with its chat: the device and the steps the mechanic gave, so its hologram is still there afterwards. */
