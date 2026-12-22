@@ -34,36 +34,56 @@
 .ws-brand b { font-size: 1.02rem; letter-spacing: 0.01em; }
 .ws-brand em { font-style: normal; color: var(--ws-accent); }
 .ws-brand small { color: var(--ws-dim); font-size: 0.72rem; letter-spacing: 0.04em; }
-.ws-nav { display: flex; flex-direction: column; gap: 3px; }
-.ws-nav { gap: 6px; }
-.ws-sec { border-radius: 12px; border: 1px solid transparent; }
-.ws-sec.on { border-color: rgba(70, 226, 255, 0.28); background: linear-gradient(180deg, rgba(70, 226, 255, 0.1), rgba(47, 125, 255, 0.03)); }
-.ws-nav .ws-sec-main { width: 100%; align-items: flex-start; padding: 11px 12px; border: 0; background: transparent; }
-.ws-nav .ws-sec-main.on { background: transparent; border: 0; }
-.ws-sec-main > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ws-sec-main b { font-size: 0.95rem; font-weight: 600; }
-.ws-sec-main small { color: var(--ws-dim); font-size: 0.75rem; font-weight: 400; line-height: 1.35; }
-.ws-sec-main svg { margin-top: 1px; }
-.ws-sub { display: flex; flex-direction: column; gap: 1px; padding: 0 8px 8px 42px; }
-.ws-nav .ws-sub button { padding: 6px 10px; font-size: 0.84rem; border-radius: 8px; color: #a9b8d2; }
-.ws-nav .ws-sub button.on { color: var(--ws-ink); background: rgba(70, 226, 255, 0.14); border-color: rgba(70, 226, 255, 0.3); }
-.ws-nav button { display: flex; align-items: center; gap: 12px; text-align: left; background: transparent; color: #b9c6dd; border-radius: 10px; padding: 9px 12px; font-size: 0.93rem; font-weight: 500; border: 1px solid transparent; }
-.ws-nav button svg { flex: 0 0 auto; color: #7f93b6; }
-.ws-nav button:hover { background: rgba(255, 255, 255, 0.04); color: var(--ws-ink); }
-.ws-nav button.on { color: var(--ws-ink); background: linear-gradient(90deg, rgba(70, 226, 255, 0.16), rgba(47, 125, 255, 0.06)); border-color: rgba(70, 226, 255, 0.28); }
-.ws-nav button.on svg { color: var(--ws-accent); }
-.ws-label-row { display: flex; align-items: center; justify-content: space-between; padding-right: 4px; }
+.ws-newchat { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 0.93rem; font-weight: 600; color: var(--ws-ink); background: rgba(70, 226, 255, 0.1); border: 1px solid rgba(70, 226, 255, 0.3); text-align: left; }
+.ws-newchat:hover { background: rgba(70, 226, 255, 0.18); }
+.ws-newchat b { color: var(--ws-accent); }
+.ws-kind { display: flex; flex-direction: column; margin-bottom: 6px; }
+.ws-kind-head { display: flex; align-items: center; gap: 9px; padding: 4px 4px 4px 12px; color: #c9d6ec; font-size: 0.9rem; font-weight: 600; }
+.ws-kind-head svg { color: #7f93b6; flex: 0 0 auto; }
+.ws-kind-head span { flex: 1 1 auto; }
+.ws-project .ws-chat, .ws-make, .ws-sure { margin-left: 26px; }
+.ws-project.on > .ws-chat { background: rgba(70, 226, 255, 0.1); }
+.ws-project.on > .ws-chat button:first-child { color: var(--ws-ink); font-weight: 600; }
+.ws-inside { display: flex; flex-direction: column; margin-left: 12px; border-left: 1px solid var(--ws-line-hi); }
+.ws-inside .ws-chat { margin-left: 4px; }
+.ws-add { text-align: left; background: transparent; color: var(--ws-accent); font-size: 0.82rem; padding: 6px 12px; margin-left: 20px; border-radius: 8px; }
+.ws-inside .ws-chat { margin-left: 20px; }
+.ws-make { display: flex; flex-direction: column; gap: 6px; padding: 4px 4px 8px 0; }
+.ws-make input { width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(70, 226, 255, 0.45); background: #040a17; color: var(--ws-ink); font: inherit; font-size: 0.86rem; }
+.ws-make .lab-btn, .ws-sure .lab-btn { padding: 6px 12px; font-size: 0.82rem; }
+.ws-sure { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 4px 8px; font-size: 0.82rem; line-height: 1.4; color: #f5d49a; }
+.ws-sure span { flex: 1 1 100%; }
+.ws-recents { margin-top: 12px; }
+.ws-more { margin-top: 12px; border-top: 1px solid var(--ws-line); padding-top: 8px; }
+.ws-more summary { cursor: pointer; padding: 6px 12px; font-size: 0.86rem; color: var(--ws-dim); }
+.ws-more button { display: block; width: 100%; text-align: left; background: transparent; color: #b9c6dd; padding: 7px 12px 7px 26px; border-radius: 8px; font-size: 0.86rem; }
+.ws-more button:hover, .ws-more button.on { background: rgba(255, 255, 255, 0.05); color: var(--ws-ink); }
+/* a repair in the middle: its hologram, and the way into the live call */
+.ws-fixing .ws-main.lab { grid-template-areas: "top top" "stage ai" "stage ai"; }
+.ws-fix { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.ws-fix-holo { position: relative; flex: 1 1 0; min-height: 0; }
+.ws-fix-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-top: 1px solid var(--ws-line); font-size: 0.88rem; line-height: 1.45; color: #b6c3da; }
+.ws-fix-bar .lab-btn { flex: 0 0 auto; }
+.ws-crumb { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: min(460px, 40vw); font-size: 0.95rem; white-space: nowrap; }
+.ws-crumb svg { flex: 0 0 auto; color: var(--ws-accent); }
+.ws-crumb span { color: var(--ws-dim); overflow: hidden; text-overflow: ellipsis; }
+.ws-crumb i { color: var(--ws-line-hi); font-style: normal; }
+.ws-crumb b { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .ws-label { display: block; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ws-dim); padding: 0 12px 4px; }
 .ws-new { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 8px; background: rgba(70, 226, 255, 0.1); color: var(--ws-accent); border: 1px solid rgba(70, 226, 255, 0.3); font-size: 0.9rem; }
 .ws-new:hover { background: rgba(70, 226, 255, 0.18); }
 .ws-chats { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .ws-chat { display: flex; align-items: center; border-radius: 8px; }
 .ws-chat:hover { background: rgba(255, 255, 255, 0.04); }
-.ws-chat button:first-child { flex: 1 1 auto; min-width: 0; text-align: left; background: transparent; color: #b9c6dd; padding: 7px 12px; border-radius: 8px; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-chat button:first-child { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; text-align: left; background: transparent; color: #b9c6dd; padding: 7px 12px; border-radius: 8px; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-chat button:first-child span { overflow: hidden; text-overflow: ellipsis; }
+.ws-chat button:first-child svg { flex: 0 0 auto; color: #7f93b6; }
 .ws-chat.on { background: rgba(255, 255, 255, 0.06); }
 .ws-chat.on button:first-child { color: var(--ws-ink); }
 .ws-x { background: transparent; color: var(--ws-dim); padding: 2px 8px; opacity: 0; }
 .ws-chat:hover .ws-x, .ws-chat.on .ws-x, .ws-x:focus-visible { opacity: 1; }
+.ws-project.on > .ws-chat .ws-x { opacity: 1; }
+@media (hover: none) { .ws-x { opacity: 1; } }
 .ws-none { color: var(--ws-dim); font-size: 0.82rem; padding: 2px 12px; margin: 0; line-height: 1.45; }
 .ws-side-foot { border-top: 1px solid var(--ws-line); padding-top: 12px; }
 .ws-badge { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; background: linear-gradient(135deg, rgba(70, 226, 255, 0.1), rgba(47, 125, 255, 0.05)); border: 1px solid rgba(70, 226, 255, 0.2); color: var(--ws-accent); }
@@ -84,9 +104,6 @@
 .ws-wide.ws-panel-open .ws-ai { display: none; }
 
 .ws-top { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 12px 0 0; min-height: 60px; }
-.ws-proj { position: relative; display: inline-flex; min-width: 0; }
-.ws-proj select { appearance: none; -webkit-appearance: none; max-width: min(320px, 46vw); background: var(--ws-raise) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a9ab8' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; color: var(--ws-ink); border: 1px solid var(--ws-line-hi); border-radius: 10px; padding: 9px 36px 9px 14px; font: inherit; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer; }
-.ws-proj select:focus-visible { outline: 2px solid var(--ws-accent); outline-offset: 2px; }
 .ws-status { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; color: var(--ws-dim); background: rgba(255, 255, 255, 0.03); border: 1px solid var(--ws-line); white-space: nowrap; }
 .ws-status i, .ws-dot { width: 8px; height: 8px; border-radius: 50%; background: #6b7a96; flex: 0 0 auto; }
 .ws-status.on { color: #bdf3d8; border-color: rgba(62, 207, 142, 0.35); background: rgba(62, 207, 142, 0.08); }
@@ -344,8 +361,7 @@
   .ws-status { padding: 5px 9px; font-size: 0; gap: 0; }
   .ws-status i { width: 9px; height: 9px; }
   .ws-only-roomy { display: none; }
-  .ws-proj select { max-width: 52vw; }
-  .ws-stage { height: 50dvh; min-height: 340px; flex: 0 0 auto; }
+    .ws-stage { height: 50dvh; min-height: 340px; flex: 0 0 auto; }
   .ws-panel-open .ws-stage { height: 0; min-height: 0; border: 0; }
   .ws-panel { position: fixed; inset: 0; z-index: 40; padding-top: env(safe-area-inset-top, 0px); }
   .ws-dock { display: contents; }
@@ -465,9 +481,7 @@ kbd { font: 600 0.68rem/1 ui-monospace, "JetBrains Mono", Menlo, monospace; padd
 .ws-readout { flex-shrink: 0; }
 @media (max-width: 1680px) { .ws-cmd-btn span { display: none; } }
 .ws-top > .ws-status { flex-shrink: 0; }
-.ws-top > .ws-proj { min-width: 0; flex-shrink: 1; }
-.ws-top > .ws-proj select { width: 100%; min-width: 120px; }
-
+.ws-top > .ws-top > 
 /* --- live build coach in the camera card -------------------------------------------------------------------- */
 .bc { display: contents; }
 .bc-live { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #ff4d6a; box-shadow: 0 0 0 3px rgba(255, 77, 106, 0.18), 0 0 12px rgba(255, 77, 106, 0.8); animation: bc-pulse 1.6s ease-in-out infinite; vertical-align: middle; }

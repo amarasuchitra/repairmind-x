@@ -44,9 +44,11 @@ interface Props {
   token: string;
   room: string;
   onEnd: (finished: boolean) => void;
+  /** each new state of the repair, so it can be kept with the chat */
+  onView?: (view: SessionView) => void;
 }
 
-export function Call({ serverUrl, token, room, onEnd }: Props) {
+export function Call({ serverUrl, token, room, onEnd, onView }: Props) {
   return (
     <LiveKitRoom
       serverUrl={serverUrl}
@@ -57,7 +59,7 @@ export function Call({ serverUrl, token, room, onEnd }: Props) {
       onDisconnected={() => onEnd(false)}
       className="call"
     >
-      <CallView room={room} onEnd={onEnd} />
+      <CallView room={room} onEnd={onEnd} onView={onView} />
       <RoomAudioRenderer />
     </LiveKitRoom>
   );
@@ -74,7 +76,7 @@ function lastJson<T>(streams: { text: string }[]): T | null {
   return null;
 }
 
-function CallView({ room, onEnd }: { room: string; onEnd: (finished: boolean) => void }) {
+function CallView({ room, onEnd, onView }: Pick<Props, "room" | "onEnd" | "onView">) {
   const { t } = useI18n();
   const connection = useConnectionState();
   const { state: agentState, agent, audioTrack } = useVoiceAssistant();
@@ -99,6 +101,7 @@ function CallView({ room, onEnd }: { room: string; onEnd: (finished: boolean) =>
   const marker = useMemo(() => lastJson<Marker>(markerStreams), [markerStreams]);
   const alert = useMemo(() => lastJson<Alert>(alertStreams), [alertStreams]);
 
+  useEffect(() => { if (view) onView?.(view); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const hologram = useHologram(view, step3d, true);
 
   const transcripts = useTranscriptions();

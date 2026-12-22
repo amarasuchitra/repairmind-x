@@ -20,8 +20,9 @@ const made = new Map<string, HoloModel>();
  * The device's model: its general shape at once, then one modelled for the device when the server has made it. When a
  * step names a part the model doesn't have, that part is asked for and added; what is already drawn stays put.
  */
-function useModel(device: string, words: string[], ask: boolean): HoloModel {
+function useModel(device: string, words: string[], ask: boolean): { model: HoloModel; check: "waiting" | "ok" | "pro" } {
   const [, redraw] = useState(0);
+  const [check, setCheck] = useState<"waiting" | "ok" | "pro">(!ask || made.has(device) ? "ok" : "waiting");
   const general = useMemo(() => generalModel(device), [device]);
   const model = made.get(device) ?? general;
   const tried = useRef(new Set<string>());
@@ -36,19 +37,24 @@ function useModel(device: string, words: string[], ask: boolean): HoloModel {
     fetch("/api/hologram", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ device: device.slice(0, 200), words: words.slice(-6).map((x) => x.slice(0, 600)), have: known ? model.parts : [] }),
-    }).then((r) => (r.ok ? r.json() : null)).then((x) => {
+    }).then((r) => {
+      // 422: the safety rules keep people out of this device. Any other answer means they don't.
+      if (r.status === 422) setCheck("pro");
+      else if (r.ok || r.status === 502 || r.status === 503) setCheck((c) => (c === "pro" ? c : "ok"));
+      return r.ok ? r.json() : null;
+    }).then((x) => {
       const m = cleanModel(x);
       if (m) { made.set(device, m); redraw((n) => n + 1); }
     }).catch(() => undefined); // the general shape stays
   }, [ask, device, last, known, missing]); // eslint-disable-line react-hooks/exhaustive-deps
-  return model;
+  return { model, check };
 }
 
 /**
  * The repair steps as a hologram: the device in 3D, the part for this step glowing and moving the way it should go,
  * with the step in words under it. Back and Next look through the steps; a new step from the mechanic takes over.
  */
-export function HoloSteps({ device, title, steps, of, at, sample, ask = false, words = [], onClose }: {
+export function HoloSteps({ device, title, steps, of, at, sample, ask = false, pro = false, words = [], onClose }: {
   device: string;
   title?: string;
   steps: HoloStep[];
@@ -59,12 +65,14 @@ export function HoloSteps({ device, title, steps, of, at, sample, ask = false, w
   sample?: boolean;
   /** ask the server for a model of this exact device */
   ask?: boolean;
+  /** this job belongs to a professional: say so and draw nothing */
+  pro?: boolean;
   /** what else is known, like the diagnosis: names parts worth drawing */
   words?: string[];
   onClose?: () => void;
 }) {
   const { t, auto } = useI18n();
-  const model = useModel(device, [...words, ...steps.map((s) => s.text)], ask);
+  const { model, check } = useModel(device, [...words, ...steps.map((s) => s.text)], ask);
   const [n, setN] = useState(at);
   const [apart, setApart] = useState(false);
   const [replay, setReplay] = useState(0);
@@ -73,7 +81,8 @@ export function HoloSteps({ device, title, steps, of, at, sample, ask = false, w
   const cur = total ? Math.min(Math.max(1, n), total) : 0;
   const step = cur ? steps[cur - 1] : null;
   const scene = useMemo(() => stepScene(steps, cur, model.parts), [steps, cur, model]);
-  const pulled = apart || !step;
+  // never pull a device apart before the server has said its inside is safe to work in
+  const pulled = apart || (!step && check === "ok");
   const reduced = useMemo(() => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const go = (k: number) => { setApart(false); setN(Math.min(total, Math.max(1, k))); setReplay((x) => x + 1); };
 
@@ -94,6 +103,14 @@ export function HoloSteps({ device, title, steps, of, at, sample, ask = false, w
     return { c: s.center.toArray() as [number, number, number], d: Math.max(2, s.radius * 2.5), floor: box.min.y };
   }, [model, pulled, scene]);
 
+  if (pro || check === "pro") {
+    return (
+      <section className="holo holo-pro" aria-label={t("holo.title")}>
+        <b>{auto(title || device)}</b>
+        <p>{t("holo.pro")}</p>
+      </section>
+    );
+  }
   return (
     <section className="holo" aria-label={t("holo.title")}>
       <div className="holo-head">

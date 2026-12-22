@@ -1,24 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { SessionView, Step3D } from "../types";
 import { useI18n } from "../i18n";
-import type { HoloStep } from "./HoloSteps.tsx";
+import { givenSteps, mayShow } from "../workspace/chats.ts";
 
 // three.js is large, so the 3D views load only once there is something to show
 const HoloSteps = lazy(() => import("./HoloSteps.tsx").then((m) => ({ default: m.HoloSteps })));
 const Viewer3D = lazy(() => import("../Viewer3D").then((m) => ({ default: m.Viewer3D })));
-
-/**
- * The steps the hologram may act out: only ones the mechanic has given. One that can't be undone and still waits
- * for a spoken yes isn't drawn, so the picture never runs ahead of the safety checks.
- */
-export function givenSteps(view: SessionView | null): HoloStep[] {
-  return (view?.steps ?? []).filter((s) => s.status === "active" || s.status === "done" || s.status === "failed")
-    .map((s) => ({ id: s.id, text: s.text, done: s.status === "done" }));
-}
-
-/** Nothing is drawn for a job that belongs to a professional, or while there's a danger to step away from. */
-export const mayShow = (view: SessionView | null): boolean =>
-  !!view?.device && view.risk_level !== "red" && !view.hazard && !view.escalated;
 
 /** The hologram for a repair call: opens by itself with the first step where there's room, and from the dock any time. */
 export function useHologram(view: SessionView | null, expert: Step3D | null, ask: boolean):

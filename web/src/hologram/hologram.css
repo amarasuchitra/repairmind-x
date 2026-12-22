@@ -52,3 +52,5 @@
 .ws-repair .ws-notice li { padding: 7px 11px; font-size: 0.86rem; line-height: 1.4; }
 .ws-repair-note { margin: 0 0 8px; font-size: 0.88rem; line-height: 1.5; color: #b6c3da; }
 @media (max-width: 1000px) { .ws-repair { grid-template-columns: minmax(0, 1fr); } }
+.holo-pro { justify-content: center; align-items: center; gap: 8px; padding: 20px; text-align: center; }
+.holo-pro p { margin: 0; color: #f5d49a; line-height: 1.5; }
