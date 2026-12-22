@@ -325,6 +325,23 @@ Optional settings: `RMX_TRANSLATE_MODEL` (Claude model for interface translation
 `RMX_GEMINI_SET_LANGUAGE=1` (also pass the speech language code to Gemini Live; off by default because native-audio
 models choose the language themselves).
 
+## Who the live voice answers
+
+The assistant, the build coach and the repair call listen all the time, so they also hear the room.
+`agent/repairmind/voice.py` sets up the one voice they share so that it answers you and not the room:
+
+- **Model:** Gemini 3.8 Live, which may stay silent when what it hears isn't meant for it ("proactive audio").
+  Gemini 3.1 Flash Live has no such option and answers everything, so an old `RMX_GEMINI_MODEL` setting that names
+  it is replaced with 3.8 (the worker logs a warning).
+- **Rules:** `WHO_TO_ANSWER` (in `prompts.py`) tells it to stay silent for videos, TV, other people and machine noise, and never to
+  use a tool because of them. Possible danger is the exception.
+- **Sensitivity:** faint sounds no longer start a turn or interrupt it.
+- **Tools still block**, so the voice waits for the safety gates before it speaks.
+
+The hazard-word watcher still reads everything the microphone picks up, on purpose: a video that says "it's on
+fire" can stop a repair call. `python scripts/check_listening.py` plays speech meant for the mechanic and
+background speech to the real model and reports which it answered (needs `GOOGLE_API_KEY`).
+
 ## Live build coach
 
 You build the hardware; the coach does the rest. Press **Build with me live** in the camera card (or Ctrl+K, "Build with me live").

@@ -26,7 +26,6 @@ from livekit.agents import (
     room_io,
 )
 from livekit.agents.voice import VoiceActivityVideoSampler
-from livekit.plugins import google
 
 from . import ar, ask, i18n, known_fixes, parts, summary, reviewer, safety, sources, speech_guard, vision
 from .audio_warmup import warm_up_resampler
@@ -36,16 +35,13 @@ from .prompts import GREETING, MECHANIC_INSTRUCTIONS
 from .expert import detector as expert_detector
 from .expert import products as expert_products
 from .session import GateResult, Hypothesis, RepairSession
+from .voice import live_model
 
 load_dotenv()
 log = logging.getLogger("repairmind")
 
 AGENT_NAME = "repairmind-mechanic"
 SESSIONS_DIR = Path(os.getenv("RMX_SESSIONS_DIR", "sessions"))
-GEMINI_MODEL = os.getenv("RMX_GEMINI_MODEL", "gemini-3.1-flash-live-preview")
-GEMINI_VOICE = os.getenv("RMX_GEMINI_VOICE", "Charon")
-# google-genai 3.x defaults to the "v1" API, which has no Live endpoint (WebSocket 404).
-GEMINI_API_VERSION = os.getenv("RMX_GEMINI_API_VERSION", "v1beta")
 
 TOPIC_STATE = "rmx.state"
 TOPIC_MARKER = "rmx.marker"
@@ -620,8 +616,7 @@ async def entrypoint(ctx: JobContext) -> None:
         language, ui_language = _languages(metadata)
         speech_code = i18n.gemini_language_code(language)
         session = AgentSession(
-            llm=google.realtime.RealtimeModel(model=GEMINI_MODEL, voice=GEMINI_VOICE, api_version=GEMINI_API_VERSION,
-                                              temperature=0.5, **({"language": speech_code} if speech_code else {})),
+            llm=live_model(0.5, speech_code),
             max_tool_steps=8,
         )
         await guide_live.run(ctx, session, language, ui_language)
@@ -634,8 +629,7 @@ async def entrypoint(ctx: JobContext) -> None:
         language, ui_language = _languages(metadata)
         speech_code = i18n.gemini_language_code(language)
         session = AgentSession(
-            llm=google.realtime.RealtimeModel(model=GEMINI_MODEL, voice=GEMINI_VOICE, api_version=GEMINI_API_VERSION,
-                                              temperature=0.4, **({"language": speech_code} if speech_code else {})),
+            llm=live_model(0.4, speech_code),
             video_sampler=VoiceActivityVideoSampler(speaking_fps=1.0, silent_fps=0.5),
             max_tool_steps=8,
         )
@@ -657,13 +651,7 @@ async def entrypoint(ctx: JobContext) -> None:
     speech_code = i18n.gemini_language_code(language)
 
     session = AgentSession(
-        llm=google.realtime.RealtimeModel(
-            model=GEMINI_MODEL,
-            voice=GEMINI_VOICE,
-            api_version=GEMINI_API_VERSION,
-            temperature=0.4,
-            **({"language": speech_code} if speech_code else {}),
-        ),
+        llm=live_model(0.4, speech_code),
         # ~1 frame/second while the user talks, slower when quiet: enough context, low cost.
         video_sampler=VoiceActivityVideoSampler(speaking_fps=1.0, silent_fps=0.5),
         max_tool_steps=6,

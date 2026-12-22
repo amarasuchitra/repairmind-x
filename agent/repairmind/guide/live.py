@@ -16,6 +16,7 @@ from livekit import rtc
 from livekit.agents import Agent, AgentSession, JobContext, RunContext, function_tool, room_io
 
 from .. import i18n
+from ..prompts import WHO_TO_ANSWER
 from .agent import SYSTEM, safety_block
 from .schema import Tool
 
@@ -44,6 +45,7 @@ time; they don't see a chat box. Ignore the parts above about JSON fields, chips
 def instructions(state: str, catalog: str, rules: str) -> str:
     return "\n\n".join(filter(None, [
         SYSTEM + LIVE_RULES,
+        WHO_TO_ANSWER,
         rules,
         "CATALOGUE:\n" + catalog.strip() if catalog.strip() else "",
         "STATE (the project right now):\n" + (state.strip() or "(nothing yet: a new project)"),
