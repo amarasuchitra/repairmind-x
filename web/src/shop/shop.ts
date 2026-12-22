@@ -7,7 +7,7 @@ import type { Report } from "../build/engine.ts";
 
 export interface Offer {
   title: string; shop: string; price: number; currency: string; in_stock: boolean | null; url: string; cart_url: string;
-  image: string; delivery: string; source: string; match: boolean; pack: number; order: number; total: number; warning: string;
+  image: string; /** what the shop says delivery costs; null when it doesn't say */ delivery: number | null; abroad: boolean; source: string; match: boolean; pack: number; order: number; total: number; warning: string;
 }
 export interface Result {
   query: string; qty: number; region: string; currency: string; checked_at: string; offers: Offer[];
@@ -16,6 +16,17 @@ export interface Result {
 }
 export interface OneShop { shop: string; total: number; count: number; picks: { item: number; offer: number }[] }
 export interface Found { results: Result[]; one_shop: OneShop[] }
+/** What delivery adds for a set of offers: one charge per shop, and how many shops don't say. */
+export function deliveryFor(offers: Offer[]): { known: number; unknown: number } {
+  const shops = new Map<string, number | null>();
+  for (const o of offers) {
+    const had = shops.get(o.shop) ?? null;
+    shops.set(o.shop, o.delivery === null ? had : Math.max(had ?? 0, o.delivery));
+  }
+  const all = [...shops.values()];
+  return { known: all.reduce<number>((s, d) => s + (d ?? 0), 0), unknown: all.filter((d) => d === null).length };
+}
+
 export interface Item { query: string; qty: number }
 
 export type Status = "to_order" | "ordered" | "arrived";
@@ -26,21 +37,21 @@ export interface Order {
 
 export const money = (n: number, currency: string) => {
   try {
-    return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en", { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n);
+    return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en", { style: "currency", currency, minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }).format(n);
   } catch { return `${n} ${currency}`; }
 };
 
 /** What to type into a shop for each catalogue part: the app's friendly names find little. */
 const SEARCH: Record<string, string> = {
-  esp32: "ESP32 DevKit 38 pin", nano: "Arduino Nano", aa3: "3xAA battery holder with switch", aa4nimh: "4xAA battery holder",
-  lipo: "TP4056 charger module", usb: "5V 2A USB adapter", boost5: "MT3608 boost converter", switch: "rocker switch",
+  esp32: "ESP32 DevKit 38 pin", nano: "Nano V3 ATmega328P CH340", aa3: "3xAA battery holder", aa4nimh: "4xAA battery holder",
+  lipo: "TP4056 charger module", usb: "5V 2A adapter", boost5: "MT3608 boost converter", switch: "rocker switch",
   mic: "INMP441 microphone", soundsensor: "sound sensor module", player: "DFPlayer Mini MP3", amp: "MAX98357A amplifier",
-  speaker: "3W 4 ohm speaker 40mm", buzzer: "piezo buzzer", ring: "WS2812B 12 LED ring", strip: "WS2812B LED strip 1m",
-  led: "5mm LED", touch: "TTP223 touch sensor", button: "push button switch", pir: "HC-SR501 PIR sensor",
-  distance: "HC-SR04 ultrasonic sensor", light: "LDR sensor", temp: "DHT22 sensor", soil: "capacitive soil moisture sensor",
+  speaker: "3W 4 ohm speaker", buzzer: "piezo buzzer", ring: "12 bit WS2812 RGB LED", strip: "WS2812B LED strip",
+  led: "5mm LED", touch: "TTP223 touch sensor", button: "tactile push button", pir: "HC-SR501 PIR sensor",
+  distance: "HC-SR04 ultrasonic sensor", light: "LDR sensor", temp: "DHT22 sensor", soil: "capacitive soil moisture",
   motion6: "MPU6050 sensor", reed: "magnetic reed switch", servo: "SG90 servo motor", vibe: "vibration motor module",
   pump: "mini submersible water pump", relay: "5V relay module", oled: "0.96 inch OLED display",
-  passives: "resistor assortment kit", wires: "jumper wires",
+  passives: "resistor assortment kit", wires: "40pcs jumper wires",
 };
 export const itemsFor = (report: Report): Item[] =>
   report.bom.slice(0, 25).map((b) => ({ query: SEARCH[b.id] ?? b.name.replace(/\s*\(.*?\)/g, ""), qty: b.qty }));
@@ -71,6 +82,11 @@ export function byShop(orders: Order[]): { shop: string; orders: Order[]; total:
 
 // --- what the assistant is told ------------------------------------------------------------------------------------
 
+function deliveryText(offers: Offer[], currency: string): string {
+  const d = deliveryFor(offers);
+  return [d.known ? `plus ${money(d.known, currency)} delivery` : "", d.unknown ? `delivery not stated by ${d.unknown} shop${d.unknown > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ") || "free delivery";
+}
+
 export function foundText(f: Found, top = 5): string {
   const list = f.results.length > 1;
   const lines = f.results.map((r, i) => {
@@ -79,6 +95,7 @@ export function foundText(f: Found, top = 5): string {
     const rows = r.offers.slice(0, list ? 2 : top).map((o, n) =>
       `  ${n + 1}. ${o.title.slice(0, 110)} at ${o.shop}: ${money(o.price, o.currency)}${o.order > 1 ? ` each, ${money(o.total, o.currency)} for ${o.order}` : ""}` +
       `${o.pack > 1 ? `, pack of ${o.pack}` : ""}, ${o.in_stock === null ? "stock not stated" : o.in_stock ? "in stock" : "SOLD OUT"}` +
+      `, ${o.delivery === null ? "delivery cost not stated" : o.delivery ? `delivery ${money(o.delivery, o.currency)}` : "free delivery"}${o.abroad ? ", MAY SHIP FROM ABROAD (slower, import duty possible)" : ""}` +
       `${o.match ? "" : ", MAY NOT BE THE RIGHT ITEM"}${o.warning ? ", far cheaper than the others: check the listing" : ""}${o === best ? " <- best buy" : ""}`);
     if (!rows.length) rows.push("  No live offers found. Search links for other shops are on screen. Don't guess a price.");
     return [head, ...rows].join("\n");
@@ -86,12 +103,12 @@ export function foundText(f: Found, top = 5): string {
   if (list) {
     const got = f.results.map(pick).filter((o): o is Offer => !!o);
     const cur = f.results[0].currency;
-    lines.push(`Cheapest everywhere: ${got.length} of ${f.results.length} items, ${money(got.reduce((s, o) => s + o.total, 0), cur)} from ${new Set(got.map((o) => o.shop)).size} shops, before delivery.`);
-    for (const s of f.one_shop.slice(0, 2)) lines.push(`One shop: ${s.shop} has ${s.count} of ${f.results.length} for ${money(s.total, cur)}, before delivery.`);
+    lines.push(`Cheapest everywhere: ${got.length} of ${f.results.length} items, ${money(got.reduce((s, o) => s + o.total, 0), cur)} from ${new Set(got.map((o) => o.shop)).size} shops, ${deliveryText(got, cur)}.`);
+    for (const s of f.one_shop.slice(0, 2)) lines.push(`One shop: ${s.shop} has ${s.count} of ${f.results.length} for ${money(s.total, cur)}, ${deliveryText(s.picks.map((p) => f.results[p.item].offers[p.offer]), cur)}.`);
   }
   const down = [...new Set(f.results.flatMap((r) => r.sources.filter((s) => !s.ok).map((s) => s.name)))];
   if (down.length) lines.push(`Couldn't be checked: ${down.join(", ")}.`);
-  lines.push("Delivery charges are not included. All offers are on the person's screen; they order and pay in the shop.");
+  lines.push("Item prices do not include delivery; the shop's checkout shows the final amount. All offers are on the person's screen; they order and pay in the shop.");
   return lines.join("\n").slice(0, 5800);
 }
 

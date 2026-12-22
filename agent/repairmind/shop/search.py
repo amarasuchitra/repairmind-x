@@ -31,7 +31,7 @@ class Ranked(Offer):
     pack: int = 1
     order: int = 1     # how many of this listing to order
     total: float = 0   # for that many, without delivery
-    warning: str = ""  # "cheap": far below the other matching offers
+    warning: str = ""  # "cheap": far below every other matching offer
 
 
 class SourceStatus(BaseModel):
@@ -67,31 +67,40 @@ def links(q: str, region: regions.Region) -> list[dict]:
     return [{"shop": name, "url": tpl.replace("{q}", quote_plus(q))} for name, tpl in region.links]
 
 
-def rank(offers: list[Offer], q: str, qty: int, currency: str, max_price: float | None = None) -> list[Ranked]:
-    out, seen = [], set()
-    for o in offers:
+def merge(offers: list[Offer], currency: str) -> list[Offer]:
+    """One entry per listing. The shop's own answer can fill its cart, so it wins over the same listing in the
+    catalogue; the catalogue knows the delivery charge, so that is carried over."""
+    out: dict[tuple, Offer] = {}
+    for o in sorted(offers, key=lambda o: (o.abroad, not o.cart_url)):
         # prices in another currency can't be compared fairly, so they're left out rather than converted
         if o.currency != currency:
             continue
-        key = (o.shop.lower(), o.title.lower())
-        if key in seen:
-            continue
-        seen.add(key)
+        have = out.setdefault((o.shop.lower(), o.title.lower()), o.model_copy())
+        if have.delivery is None:
+            have.delivery = o.delivery
+    return list(out.values())
+
+
+def rank(offers: list[Offer], q: str, qty: int, currency: str, max_price: float | None = None) -> list[Ranked]:
+    out = []
+    for o in merge(offers, currency):
         ok, share = fits(q, o.title)
-        if share < 0.34:
-            continue
         n, total = cost_for(o, qty)
-        if max_price and total > max_price:
+        if share < 0.34 or (max_price and total > max_price):
             continue
         out.append(Ranked(**o.model_dump(), match=ok, pack=pack_size(o.title), order=n, total=total))
-    each = [o.price / o.pack for o in out if o.match]
-    if len(each) >= 4:
-        mid = statistics.median(each)
-        for o in out:
-            if o.match and o.price / o.pack < 0.3 * mid:
-                o.warning = "cheap"
+    # one price far below every other shop's is usually a different thing or a trap. It's measured against the next
+    # cheapest, not the average: a few overpriced resellers mustn't make the honest price look suspicious.
+    each = sorted((o for o in out if o.match), key=lambda o: o.price / o.pack)
+    if len(each) >= 4 and each[0].price / each[0].pack < 0.35 * each[1].price / each[1].pack:
+        each[0].warning = "cheap"
+    # delivery often costs more than a small part. Where a shop doesn't say, assume the usual charge, so it neither
+    # wins nor loses by keeping quiet; what is shown is always only what the shop said.
+    known = [o.delivery for o in out if o.delivery is not None and not o.abroad]
+    usual = statistics.median(known) if known else 0.0
     # a suspiciously cheap listing is shown, but never on top as the pick
-    out.sort(key=lambda o: (not o.match, o.in_stock is False, bool(o.warning), o.total))
+    out.sort(key=lambda o: (not o.match, o.in_stock is False, bool(o.warning), o.abroad,
+                            o.total + (usual if o.delivery is None else o.delivery), o.total))
     return out
 
 
@@ -133,6 +142,13 @@ async def find_all(items: list[Item], region_code: str = "", max_price: float | 
             q = clean(item.query)
             got = await asyncio.gather(*(_ask(c, gate, n, k, call) for n, k, call in _jobs(q, region, max_price))) if q else []
             offers = [o for _, found in got for o in found]
+            # little nearby: look at shops abroad that deliver here too
+            if q and sum(o.match for o in rank(offers, q, item.qty, region.currency, max_price)) < 3:
+                st, more = await _ask(c, gate, "Shops abroad", ("abroad", region.code, q, max_price),
+                                      lambda c: sources.shopify_catalog(c, q, region, max_price, local=False))
+                near = {(o.shop, o.title) for o in offers}
+                offers += [o for o in more if (o.shop, o.title) not in near]
+                got = [*got, (st, more)]
             return Result(query=q, qty=item.qty, region=region.code, currency=region.currency,
                           checked_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                           offers=rank(offers, q, item.qty, region.currency, max_price)[:24],
@@ -150,10 +166,10 @@ def one_shop(results: list[Result]) -> list[dict]:
     shops: dict[str, dict] = {}
     for i, r in enumerate(results):
         for o in r.offers:
-            if not o.match or o.in_stock is False or o.warning:
+            if not o.match or o.in_stock is False or o.warning or o.abroad:
                 continue
             s = shops.setdefault(o.shop, {"shop": o.shop, "items": {}, "total": 0.0})
-            if i not in s["items"]:  # offers are cheapest first
+            if i not in s["items"]:  # offers are best first
                 s["items"][i] = r.offers.index(o)
                 s["total"] = round(s["total"] + o.total, 2)
     out = sorted(shops.values(), key=lambda s: (-len(s["items"]), s["total"]))

@@ -40,8 +40,8 @@ def _links(code: str, amazon: str, ebay: str) -> tuple[tuple[str, str], ...]:
 
 
 REGIONS: dict[str, Region] = {r.code: r for r in (
+    # Robu, Amazon and Flipkart turn away anything that isn't a person's browser, so they get a search link instead
     Region("IN", "India", "INR", stores=(
-        Store("Robu", "https://robu.in", "woocommerce"),
         Store("Robocraze", "https://robocraze.com", "shopify"),
         Store("QuartzComponents", "https://quartzcomponents.com", "shopify"),
         Store("ThinkRobotics", "https://thinkrobotics.com", "shopify"),

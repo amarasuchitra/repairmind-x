@@ -54,10 +54,10 @@ def find(brand: str, model: str, part: str, number: str = "") -> dict:
 
 def add_offers(found: dict, result: Result) -> dict:
     """The part search with its best live offers: only clear matches, because a wrong spare is money wasted."""
-    good = [o for o in result.offers if o.match and o.in_stock is not False and not o.warning][:MAX_OFFERS]
+    good = [o for o in result.offers if o.match and o.in_stock is not False and not o.warning and not o.abroad][:MAX_OFFERS]
     return {**found, "checked_at": result.checked_at,
             "offers": [{"title": o.title, "shop": o.shop, "price": o.price, "currency": o.currency, "url": o.url,
-                        "in_stock": o.in_stock} for o in good]}
+                        "in_stock": o.in_stock, "delivery": o.delivery} for o in good]}
 
 
 def for_model(found: dict, model_confirmed: bool) -> str:

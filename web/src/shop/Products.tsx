@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../i18n";
 import type { Key } from "../i18n/en";
 import {
-  addOrders, byShop, cartLink, money, pick, removeOrder, searchShops, setRegion, setStatus, toOrder, useShop,
+  addOrders, byShop, cartLink, deliveryFor, money, pick, removeOrder, searchShops, setRegion, setStatus, toOrder, useShop,
   type Found, type Item, type Offer, type Order, type Result,
 } from "./shop.ts";
 import "./shop.css";
@@ -47,19 +47,22 @@ export function Products({ buildItems }: { buildItems: Item[] | null }) {
 function OfferRow({ r, o, best }: { r: Result; o: Offer; best: boolean }) {
   const { t } = useI18n();
   const { orders } = useShop();
+  const [noPhoto, setNoPhoto] = useState(false);
   const added = orders.some((x) => x.id === o.url && x.status === "to_order");
   const notes = [
-    o.pack > 1 ? t("shop.pack", { n: o.pack }) : "", o.delivery,
+    o.pack > 1 ? t("shop.pack", { n: o.pack }) : "",
     o.in_stock === null ? t("shop.stockUnknown") : o.in_stock ? t("shop.inStock") : t("shop.soldOut"),
+    o.delivery === null ? t("shop.deliveryUnknown") : o.delivery ? t("shop.delivery", { cost: money(o.delivery, o.currency) }) : t("shop.deliveryFree"),
   ].filter(Boolean).join(" · ");
   return (
     <li className={`shop-offer${best ? " best" : ""}${o.in_stock === false ? " out" : ""}`}>
-      {o.image ? <img src={o.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="shop-noimg" aria-hidden />}
+      {o.image && !noPhoto ? <img src={o.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setNoPhoto(true)} /> : <span className="shop-noimg" aria-hidden />}
       <div className="shop-what">
         {best && <em>{t("shop.best")}</em>}
         <b>{o.title}</b>
         <small>{o.shop} · {notes}</small>
         {!o.match && <small className="shop-warn">{t("shop.maybe")}</small>}
+        {o.abroad && <small className="shop-warn">{t("shop.abroad")}</small>}
         {o.warning && <small className="shop-warn">{t("shop.tooCheap")}</small>}
       </div>
       <div className="shop-price"><b>{money(o.total, o.currency)}</b>{o.order > 1 && <small>{o.order} × {money(o.price, o.currency)}</small>}</div>
@@ -113,6 +116,10 @@ function Many({ f }: { f: Found }) {
   const picks = f.results.map((r) => ({ r, o: pick(r) }));
   const got = picks.filter((p): p is { r: Result; o: Offer } => !!p.o);
   const cur = f.results[0].currency;
+  const delivery = (offers: Offer[]) => {
+    const d = deliveryFor(offers);
+    return [d.known ? t("shop.plusDelivery", { cost: money(d.known, cur) }) : "", d.unknown ? t("shop.someUnknown", { n: d.unknown }) : ""].filter(Boolean).join(" ");
+  };
   const addAll = (list: { r: Result; o: Offer }[]) => addOrders(list.map(({ r, o }) => toOrder(r, o)));
   return (
     <section className="shop-results" aria-label={t("shop.list")}>
@@ -121,14 +128,14 @@ function Many({ f }: { f: Found }) {
         {got.length > 0 && (
           <div className="shop-way">
             <b>{money(got.reduce((s, p) => s + p.o.total, 0), cur)}</b>
-            <span>{t("shop.cheapest", { n: got.length, of: f.results.length, shops: new Set(got.map((p) => p.o.shop)).size })}</span>
+            <span>{t("shop.cheapest", { n: got.length, of: f.results.length, shops: new Set(got.map((p) => p.o.shop)).size })} {delivery(got.map((p) => p.o))}</span>
             <button className="lab-btn" onClick={() => addAll(got)}>{t("shop.addAll")}</button>
           </div>
         )}
         {f.one_shop.slice(0, 2).map((s) => (
           <div key={s.shop} className="shop-way">
             <b>{money(s.total, cur)}</b>
-            <span>{t("shop.oneShop", { shop: s.shop, n: s.count, of: f.results.length })}</span>
+            <span>{t("shop.oneShop", { shop: s.shop, n: s.count, of: f.results.length })} {delivery(s.picks.map((p) => f.results[p.item].offers[p.offer]))}</span>
             <button className="lab-btn" onClick={() => addAll(s.picks.map((p) => ({ r: f.results[p.item], o: f.results[p.item].offers[p.offer] })))}>{t("shop.addAll")}</button>
           </div>
         ))}

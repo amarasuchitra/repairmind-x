@@ -55,6 +55,8 @@ def fresh(monkeypatch):
     search._cache.clear()
     for k in ("RMX_SHOP_REGION", "RMX_SHOP_STORES", "SERPAPI_API_KEY", "RMX_PART_SHOPS", "RMX_AGENT_PROFILE_URL"):
         monkeypatch.delenv(k, raising=False)
+    # a shop of the person's own, on WooCommerce
+    monkeypatch.setenv("RMX_SHOP_STORES", "Robu|https://robu.in|woocommerce")
 
 
 def test_offers_from_every_shop_are_ranked_and_the_cable_does_not_win():
@@ -62,14 +64,15 @@ def test_offers_from_every_shop_are_ranked_and_the_cable_does_not_win():
         catalog_shopify_com=ucp(product("Arduino Nano V3", 34900, "Maker Shop", "https://a.example/nano"),
                                 product("USB cable for Arduino Nano", 4900, "Maker Shop", "https://a.example/cable")),
         robocraze_com=ucp(product("Arduino Nano R3 Board", 31900, url="https://robocraze.com/products/nano", vid=77)),
-        robu_in=[woo("Arduino Nano without cable, sold out", "19900", stock=False), woo("Arduino Nano Clone", "29900")])
+        quartzcomponents_com=ucp(product("Arduino Nano sold out", 19900, url="https://quartzcomponents.com/a", available=False),
+                                 product("Arduino Nano Clone", 29900, url="https://quartzcomponents.com/b")))
     r = shops.find("Arduino Nano", qty=2)
-    assert [(o.shop, o.price) for o in r.offers if o.match and o.in_stock][:3] == [("Robu", 299), ("Robocraze", 319), ("Maker Shop", 349)]
+    assert [(o.shop, o.price) for o in r.offers if o.match and o.in_stock][:3] == [("QuartzComponents", 299), ("Robocraze", 319), ("Maker Shop", 349)]
     assert r.offers[0].total == 598
     assert not next(o for o in r.offers if "USB cable" in o.title).match
     assert next(o for o in r.offers if o.shop == "Robocraze").cart_url == "https://robocraze.com/cart/77:{qty}"
     # shops that are down are named, and the others still count
-    assert {s.name for s in r.sources if not s.ok} == {"QuartzComponents", "ThinkRobotics"}
+    assert {s.name for s in r.sources if not s.ok} == {"ThinkRobotics", "Robu"}
     assert any("amazon.in" in lk["url"] for lk in r.links) and not r.marketplaces
 
 
@@ -78,7 +81,7 @@ def test_the_catalogue_is_asked_for_the_persons_country_and_budget():
     shops.find("SG90 servo", max_price=200)
     body = json.loads(next(q for q in shops.asked if q.url.host == "catalog.shopify.com").content)
     cat = body["params"]["arguments"]["catalog"]
-    assert cat["filters"]["ships_to"] == {"country": "IN"} and cat["filters"]["price"] == {"max": 20000}
+    assert cat["filters"]["ships_from"] == [{"country": "IN"}] and cat["filters"]["ships_to"] == {"country": "IN"} and cat["filters"]["price"] == {"max": 20000}
     assert body["params"]["arguments"]["meta"]["ucp-agent"]["profile"].startswith("https://")
 
 
@@ -100,6 +103,10 @@ def test_model_numbers_must_match_and_units_are_read():
     assert match.fits("DHT22 sensor", "DHT22 Temperature Humidity Sensor Module")[0]
     assert not match.fits("DHT22 sensor", "DHT11 Temperature Sensor")[0]
     assert match.fits("HC-SR04 ultrasonic sensor", "HCSR04 Ultrasonic Distance Sensor")[0]
+    assert match.fits("WS2812 ring", "WS2812B LED Ring")[0] and match.fits("3xAA holder", "3 x AA Battery Holder")[0]
+    assert not match.fits("3xAA battery holder", "3xAAA Battery Holder")[0]
+    assert not match.fits("0.96 inch OLED display", "0.91 inch Blue OLED Display Module")[0]
+    assert not match.fits("Samsung A52 battery", "Battery for Samsung Galaxy A32")[0]
     assert match.fits("5V relay module", "1 Channel 5 V Relay Module")[0]
     assert not match.fits("Arduino Nano", "Case for Arduino Nano")[0]
 
@@ -172,3 +179,36 @@ def test_api_checks_its_input():
     c = TestClient(app)
     assert c.get("/api/shop/regions").json()["default"] == "IN"
     assert c.post("/api/shop/search", json={"items": []}).status_code == 422
+
+
+def test_delivery_counts_and_a_shop_abroad_comes_last():
+    def answer(request):
+        if request.url.host != "catalog.shopify.com":
+            return httpx.Response(503)
+        cat = json.loads(request.content)["params"]["arguments"]["catalog"]
+        def ship(p, amount):
+            p["variants"][0]["fulfillment"] = {"methods": [{"type": "shipping", "availability": {"available": True},
+                                                            "options": [{"total": {"amount": amount, "currency": "INR"}}]}]}
+            return p
+        near = [ship(product("SG90 servo", 9000, "Dear Post"), 10000), ship(product("SG90 servo", 12000, "Free Post"), 0)]
+        far = [ship(product("SG90 servo", 5000, "Far Away"), 0), near[0]]
+        return httpx.Response(200, json=ucp(*(near if "ships_from" in cat["filters"] else far)))
+    r = asyncio.run(search.find("SG90 servo", transport=httpx.MockTransport(answer)))
+    assert [(o.shop, o.delivery, o.abroad) for o in r.offers] == [("Free Post", 0, False), ("Dear Post", 100, False), ("Far Away", 0, True)]
+
+
+def test_the_same_listing_twice_keeps_the_cart_and_the_delivery_charge():
+    cat = product("SG90 servo", 9900, "Robocraze", "https://robocraze.com/products/s?ref=x")
+    cat["variants"][0]["fulfillment"] = {"methods": [{"type": "shipping", "options": [{"total": {"amount": 4900, "currency": "INR"}}]}]}
+    r = Shops(catalog_shopify_com=ucp(cat), robocraze_com=ucp(product("SG90 servo", 9900, url="https://robocraze.com/products/s", vid=5))).find("SG90 servo")
+    assert [(o.cart_url, o.delivery) for o in r.offers] == [("https://robocraze.com/cart/5:{qty}", 49)]
+
+
+def test_a_spare_for_another_make_is_not_a_match():
+    assert not match.fits("Bosch washing machine drain pump", "LG Washing Machine Drain Pump")[0]
+    assert match.fits("Bosch washing machine drain pump", "Bosch Washing Machine Drain Pump 144978")[0]
+
+
+def test_a_product_that_only_comes_with_the_thing_is_not_the_thing():
+    assert not match.fits("Arduino Nano", "Turbidity Sensor with Arduino Nano R3 Development Board")[0]
+    assert match.fits("Samsung drain pump DC31-00054A", "DC31-00054A Drain Pump for Samsung Washers")[0]
