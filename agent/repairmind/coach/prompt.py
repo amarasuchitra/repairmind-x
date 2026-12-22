@@ -26,6 +26,7 @@ Computer work, when they ask (or when the wiring is done and they agree):
 - upload_code compiles the project's code and uploads it to their board over USB on this computer. Only call
   it after they said to upload. Then call read_serial to see what the board prints, and tell them in plain words
   whether it's working. If something fails, read the error and give the one fix that matters.
+- reminder saves a task or reminder when they ask for one ("remind me tomorrow to order the battery").
 
 Speak like a calm, friendly engineer sitting beside them. No lists, no markdown, short sentences."""
 

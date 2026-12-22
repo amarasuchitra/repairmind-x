@@ -26,6 +26,7 @@ from .guide.api import router as guide_router
 from .hologram.api import router as hologram_router
 from .lab.api import router as lab_router
 from .library.api import router as library_router
+from .reminders.api import router as reminders_router
 from .redesign.api import router as redesign_router
 from .upgrade.api import router as upgrade_router
 from .manuals import ManualIndex, manual_path
@@ -74,6 +75,7 @@ app.include_router(hologram_router)
 app.include_router(lab_router)
 app.include_router(library_router)
 app.include_router(redesign_router)
+app.include_router(reminders_router)
 app.include_router(upgrade_router)
 app.include_router(i18n.api_router())
 

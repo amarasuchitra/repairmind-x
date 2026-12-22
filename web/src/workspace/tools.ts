@@ -13,6 +13,7 @@ import { readingsText, wiresText } from "./precision.ts";
 import { MATERIALS, PRESETS, buildShell, engineering, fit, scaleToFit, type Box3, type ShellSpec } from "../sim/shell.ts";
 
 export type Tool =
+  | "reminders"
   | "understand_idea" | "answer_questions" | "correct_understanding" | "start_build" | "suggest_parts" | "add_part"
   | "remove_part" | "apply_fix" | "add_rule" | "rename" | "check" | "show" | "test_on_bench" | "shape_body"
   | "design_mechanism" | "rethink_design" | "open_full_lab" | "show_step" | "show_hologram" | "step_done"

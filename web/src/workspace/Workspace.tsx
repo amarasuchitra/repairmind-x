@@ -25,6 +25,7 @@ import { buildPack, buyCsv, buyList, buyText, readings, toolsFor, wireList, wire
 import { APPS, NAV, isApp, type AppId } from "./apps.ts";
 import { KINDS, chatsIn, heldWork, newId, showSteps, stepList as readSteps, parseChats, parseProjects, parseRepair, repairFrom, touch, type ChatMeta, type ProjectKind, type ProjectMeta, type Repair } from "./chats.ts";
 import { KindIcon, Sidebar } from "./Sidebar.tsx";
+import { DueCards, Reminders, useReminders } from "../reminders/Reminders.tsx";
 import { analyze, short, type Report } from "../build/engine.ts";
 import { BY_ID } from "../build/parts.ts";
 import { parseProject, type Project } from "../build/project.ts";
@@ -310,6 +311,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   const [accepted, setAccepted] = useState(!!callNow);
   // after a call: the repair summary, in the same panel
   const [summaryRoom, setSummaryRoom] = useState<string | null>(null);
+  const reminders = useReminders();
   const folderIn = useRef<HTMLInputElement>(null);
   const handsRef = useRef(false);
   handsRef.current = hands;
@@ -547,6 +549,11 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
           if (!hits.length) return "No references matched.";
           return hits.map((h, i) => `[R${i + 1}] ${h.title} (${h.source}): ${h.text.slice(0, 700)}`).join("\n\n");
         } catch { return "Can't reach the library."; }
+      }
+      case "reminders": {
+        const { action = "", ...args } = a;
+        const about = here?.name || cur.repair?.device || cur.project?.name || "";
+        return reminders.act(action, action === "add" ? { about, ...args } : args);
       }
       case "ask_for_photo":
         setCamera({ what: (a.what ?? "").slice(0, 200) });
@@ -984,7 +991,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     ...TABS.map((k, i) => ({ id: `tab-${k}`, label: t("cmd.show", { what: t(`ws.tab.${k}` as Key) }), hint: String(i + 1), run: () => { closePanel(); setHolo(false); setPeek(true); setTab(k); } })),
     { id: "ask", label: t("cmd.ask"), hint: "/", run: () => askRef.current?.focus() },
     { id: "coach", label: t("bc.start"), hint: t("bc.startHint"), run: () => void startCoach() },
-    ...(["builder", "design_lab", "repair_call", "redesign", "inspection", "library"] as const).map((id) => ({ id: `app-${id}`, label: t(`ws.app.${id}` as Key), hint: t(`ws.app.${id}.d` as Key), run: () => openApp(id) })),
+    ...(["builder", "design_lab", "repair_call", "redesign", "inspection", "library", "reminders"] as const).map((id) => ({ id: `app-${id}`, label: t(`ws.app.${id}` as Key), hint: t(`ws.app.${id}.d` as Key), run: () => openApp(id) })),
     ...(w.project ? [{ id: "pack", label: t("ws.pack"), run: () => downloadPack(w.project!) }] : []),
     { id: "new", label: t("ws.untitled"), run: () => openChat(null, null) },
     { id: "tour", label: t("ws.tour"), run: onTour },
@@ -1026,6 +1033,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
       </aside>
       {side && <div className="ws-scrim" onClick={() => setSide(false)} aria-hidden />}
 
+      <DueCards list={reminders} open={app === "reminders"} onOpen={() => openApp("reminders")} />
       <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)} commands={commands} />
       <main className="ws-main lab">
         <header className="ws-top">
@@ -1096,6 +1104,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
                     {app === "redesign" && <Redesign onBack={() => setApp(null)} />}
                     {app === "inspection" && <Inspect onBack={() => setApp(null)} />}
                     {app === "library" && <Library />}
+                    {app === "reminders" && <Reminders list={reminders} about={here?.name ?? ""} />}
                     {app === "demo" && <div className="ws-call"><Demo /></div>}
                   </Suspense>
                 ) : (

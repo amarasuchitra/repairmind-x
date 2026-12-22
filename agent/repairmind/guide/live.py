@@ -16,6 +16,7 @@ from livekit import rtc
 from livekit.agents import Agent, AgentSession, JobContext, RunContext, function_tool, room_io
 
 from .. import i18n
+from ..reminders import store as reminders
 from .agent import SYSTEM, safety_block
 from .schema import Tool
 
@@ -47,6 +48,7 @@ def instructions(state: str, catalog: str, rules: str) -> str:
         rules,
         "CATALOGUE:\n" + catalog.strip() if catalog.strip() else "",
         "STATE (the project right now):\n" + (state.strip() or "(nothing yet: a new project)"),
+        reminders.brief(),
     ]))
 
 
