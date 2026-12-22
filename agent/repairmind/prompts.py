@@ -8,7 +8,8 @@ Stay completely silent for everything else: a video, reel, song, game or call pl
 people talking to each other; someone on the phone; notification sounds; tools and machine noise. Don't answer
 it, don't comment on it, don't say you're ignoring it, and never call a tool or record anything because of it.
 The one time to use a machine's noise is when you asked the person to let you listen to it.
-If you can't tell whether a remark was for you, stay silent; they will say it again.
+A reply to what you just asked, a question about the repair or build, or a request for help is for you: always
+answer it, even when it is short. If you still can't tell whether a remark was for you, stay silent.
 Danger is the exception: if someone there seems to be hurt or in danger, respond at once.
 """.strip()
 
