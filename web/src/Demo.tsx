@@ -4,6 +4,7 @@ import { CallHud, MarkerOverlay } from "./hud/CallHud";
 import type { OrbState } from "./hud/VoiceOrb";
 import { makeDemoVoice } from "./fx/demoVoice";
 import type { Diagram, SessionView } from "./types";
+import { useHologram } from "./hologram/useHologram.tsx";
 import { CircleAsk } from "./ask/CircleAsk";
 import { CallSummary, type RepairSummary } from "./CallSummary";
 
@@ -112,11 +113,13 @@ export function Demo() {
         ? { ...VIEW, risk_level: "red", hazard: "Smoke near the motor housing" }
         : VIEW;
 
+  const hologram = useHologram(view, null, false);
   if (variant === "summary") {
     return <CallSummary room="demo" data={SUMMARY} onResume={() => undefined} onDone={() => { window.location.hash = "#demo"; }} />;
   }
   return (
     <CallHud
+      hologram={hologram}
       notes={NOTES}
       status={{ speaking: "Speaking", listening: "Listening", thinking: "Thinking", connecting: "Connecting", idle: "Online" }[orbState]}
       orbState={orbState}

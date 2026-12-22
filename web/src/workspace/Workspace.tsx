@@ -13,6 +13,7 @@ import { CallSummary } from "../CallSummary";
 import { Logo, Mic, MicOff, Shield } from "../ui/Icons";
 import { SAMPLE, SAMPLE_BODY } from "./explode.ts";
 import { canSaveFolder, projectFiles, saveToFolder, slug, zip, type FolderFile } from "./folder.ts";
+import { EXAMPLE } from "../hologram/devices.ts";
 import { hoursText, specMarkdown, specSheet } from "../build/spec.ts";
 import { CommandBar, typing, type Cmd } from "./Command.tsx";
 import { briefFor, type AppAction, type Brief } from "./coach.ts";
@@ -47,6 +48,7 @@ const Inspect = lazy(() => import("../Inspect.tsx").then((m) => ({ default: m.In
 const Demo = lazy(() => import("../Demo.tsx").then((m) => ({ default: m.Demo })));
 // the 3D view loads after the rest of the screen, so the conversation is ready first
 const Exploded = lazy(() => import("./Exploded.tsx").then((m) => ({ default: m.Exploded })));
+const HoloSteps = lazy(() => import("../hologram/HoloSteps.tsx").then((m) => ({ default: m.HoloSteps })));
 const SAMPLE_REPORT = analyze(SAMPLE);
 
 // shared with the builder (#build) and the design lab (#lab), so "Show everything" opens the same project
@@ -846,6 +848,8 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   const panelOpen = app !== null || view !== "none";
   const panelTitle = app ? t(`ws.app.${app}` as Key) : t(`gd.view.${view}` as Key);
   const closePanel = () => { if (app) setApp(null); else setMem({ view: "none" }); setWide(false); };
+  /** the build steps in 3D, from wherever the person is */
+  const openSteps3d = () => { setApp(null); setMem({ view: "none" }); setWide(false); setTab("3d"); setSide(false); };
   const TABS = ["3d", "spec", "code", "tools", "shop"] as const;
   // Ctrl+K / ⌘K opens the command bar; 1 to 5 switch the stage tabs; / jumps to the message box
   useEffect(() => {
@@ -901,6 +905,9 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
                 </button>
                 {here && sec.more.length > 0 && (
                   <div className="ws-sub">
+                    {sec.id === "build" && (
+                      <button className={!panelOpen && tab === "3d" ? "on" : ""} onClick={openSteps3d}>{t("ws.tab.3d")}</button>
+                    )}
                     {sec.more.map((id) => (
                       <button key={id} className={app === id ? "on" : ""} aria-current={app === id ? "page" : undefined} title={t(`ws.app.${id}.d` as Key)} onClick={() => openApp(app === id ? null : id)}>
                         {t(`ws.app.${id}` as Key)}
@@ -991,6 +998,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
               <div className="ws-panel-head">
                 <span className="lab-kicker">{panelTitle}</span>
                 <span className="ws-grow" />
+                {!app && w.project && view !== "steps" && <button className="lab-chip" onClick={openSteps3d}>{t("ws.tab.3d")}</button>}
                 <button className="lab-chip ws-only-wide" onClick={() => setWide((x) => !x)}>{wide ? t("ws.shrink") : t("ws.expand")}</button>
                 <button className="ws-icon" aria-label={t("ws.close")} title={t("ws.close")} onClick={closePanel}>×</button>
               </div>
@@ -1034,6 +1042,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
                 {tab === "3d" && (
                   <Suspense fallback={<div className="xv xv-wait"><span className="lab-spin" aria-hidden /></div>}>
                     <Exploded project={w.project ?? SAMPLE} body={w.project ? w.body : SAMPLE_BODY} sample={!w.project}
+                      report={live} step={stepAt} onStep={(n) => (w.project ? setMem({ step: n }) : setSampleStep(n))}
                       onAsk={(part) => void talk(w.project ? t("xv.ask", { part }) : t("xv.askSample", { part }))} />
                   </Suspense>
                 )}
@@ -1288,6 +1297,13 @@ function Stage({ view, world, report, memory, check, onStep, onDone, onPhoto, on
       const done = memory.done.includes(n);
       return (
         <div className="gd-step">
+          {p && (
+            <div className="gd-step3d">
+              <Suspense fallback={<div className="xv xv-wait"><span className="lab-spin" aria-hidden /></div>}>
+                <Exploded project={p} body={world.body} report={report} step={n} onStep={onStep} />
+              </Suspense>
+            </div>
+          )}
           <div className="gd-dots" role="tablist">
             {report.steps.map((_, i) => <button key={i} role="tab" aria-selected={i + 1 === n} aria-label={t("gd.stepN", { n: i + 1 })}
               className={`${i + 1 === n ? "now" : ""}${memory.done.includes(i + 1) ? " done" : ""}`} onClick={() => onStep(i + 1)} />)}
@@ -1429,7 +1445,8 @@ function CallStart({ accepted, setAccepted, busy, error, lastRoom, onStart }: {
 }) {
   const { t, auto } = useI18n();
   return (
-    <div className="ws-callstart ws-pad">
+    <div className="ws-callstart ws-pad ws-repair">
+      <div>
       <h2>{t("ws.call.title")}</h2>
       <ul className="ws-notice">
         {NOTICE.map((id) => <li key={id} className={id === "stop" ? "alert" : ""}><b>{t(`start.notice.${id}.k` as Key)}</b> {t(`start.notice.${id}` as Key)}</li>)}
@@ -1440,6 +1457,13 @@ function CallStart({ accepted, setAccepted, busy, error, lastRoom, onStart }: {
         {lastRoom && <button className="lab-btn" disabled={!accepted || busy} onClick={() => onStart(lastRoom)}>{t("ws.call.resume")}</button>}
       </div>
       {error && <p className="lab-fail" role="alert">{auto(error)}</p>}
+      </div>
+      <div>
+        <p className="ws-repair-note">{t("holo.before")}</p>
+        <div className="ws-repair-holo">
+          <Suspense fallback={null}><HoloSteps device={EXAMPLE.device} title={EXAMPLE.title} steps={EXAMPLE.steps} at={1} sample /></Suspense>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBox } from "@react-three/drei";
 import type { Tri } from "../sim/shell.ts";
@@ -13,6 +13,9 @@ import type { Piece } from "./explode.ts";
 
 export type Look = "real" | "holo";
 
+/** How strongly a hologram piece glows: 1 is normal, less fades it back, more brings it forward. */
+export const HoloLevel = createContext(1);
+
 const HOLO = "#46e2ff";
 const GOLD = { color: "#d8b24a", metalness: 1, roughness: 0.25 } as const;
 const STEEL = { color: "#c9d1db", metalness: 1, roughness: 0.22 } as const;
@@ -21,8 +24,9 @@ const BLACK_PLASTIC = { color: "#15171b", metalness: 0, roughness: 0.55 } as con
 function Mat({ look, color, metalness = 0, roughness = 0.5, glow, opacity = 1 }: {
   look: Look; color: string; metalness?: number; roughness?: number; glow?: string; opacity?: number;
 }) {
+  const level = useContext(HoloLevel);
   if (look === "holo") {
-    return <meshBasicMaterial color={glow ?? HOLO} transparent opacity={glow ? 0.95 : 0.28} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />;
+    return <meshBasicMaterial color={glow ?? HOLO} transparent opacity={Math.min(1, (glow ? 0.95 : 0.28) * level)} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />;
   }
   if (glow) return <meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={2.2} toneMapped={false} />;
   return <meshPhysicalMaterial color={color} metalness={metalness} roughness={roughness} clearcoat={metalness ? 0 : 0.25} clearcoatRoughness={0.4} transparent={opacity < 1} opacity={opacity} />;
@@ -256,11 +260,12 @@ export function ShellHalf({ tris, look, top }: { tris: Tri[]; look: Look; top: b
     return g;
   }, [tris]);
   useEffect(() => () => geo.dispose(), [geo]);
+  const level = useContext(HoloLevel);
   if (look === "holo") {
     return (
       <group>
-        <mesh geometry={geo}><meshBasicMaterial color={HOLO} transparent opacity={top ? 0.08 : 0.14} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} depthWrite={false} /></mesh>
-        <lineSegments><edgesGeometry args={[geo, 25]} /><lineBasicMaterial color={HOLO} transparent opacity={0.9} /></lineSegments>
+        <mesh geometry={geo}><meshBasicMaterial color={HOLO} transparent opacity={(top ? 0.08 : 0.14) * level} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} depthWrite={false} /></mesh>
+        <lineSegments><edgesGeometry args={[geo, 25]} /><lineBasicMaterial color={HOLO} transparent opacity={Math.min(1, 0.9 * level)} /></lineSegments>
       </group>
     );
   }

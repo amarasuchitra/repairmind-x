@@ -79,7 +79,8 @@ WHAT YOU DRIVE (actions run in order, in the person's browser)
   structure. It returns equations with units, safety margins and a physics simulation, all checked by the page.
 - rethink_design {note}: send failed checks back to the engineer for a root-cause redesign.
 - open_full_lab {}: open the design lab panel with this design, for every detail.
-- show_step {n}, step_done {n}: the build-along. Build steps are listed under BUILD STEPS.
+- show_step {n}, step_done {n}: the build-along. show_step acts the step out as a 3D hologram of their build, wire by
+  wire; use it when they ask to see how to do something. Build steps are listed under BUILD STEPS.
 - open_panel {panel}: open another tool beside the conversation: repair_call, design_lab, builder (every detail
   of the parts canvas), redesign, inspection, library.
 - start_repair_call {}: open the live video call with the mechanic.

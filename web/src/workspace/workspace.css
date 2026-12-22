@@ -151,8 +151,22 @@
 .ws-file-head small { color: var(--ws-dim); font-size: 0.78rem; }
 .ws-file .ws-code { max-height: none; }
 .ws-file-bin { margin: 0; padding: 18px; border-radius: 12px; border: 1px dashed var(--ws-line-hi); color: #b6c3da; line-height: 1.5; }
-.xv { position: absolute; inset: 0; }
+.xv { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.xv-canvas { position: relative; flex: 1 1 0; min-height: 0; }
+.xv-callout.under { transform: translate(-50%, 8px); cursor: default; }
 .xv canvas { touch-action: none; }
+/* the current build step, acted out above it */
+.xv-guide { position: relative; flex: 0 0 auto; margin: 0 12px 12px; z-index: 40; display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 13px; background: rgba(5, 12, 27, 0.92); border: 1px solid rgba(70, 226, 255, 0.4); }
+.xv-guide-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.xv-guide-text b { font-size: 0.98rem; line-height: 1.35; }
+.xv-guide-text small { color: #b6c3da; font-weight: 500; font-size: 0.8rem; }
+.xv-wire { display: inline-block; width: 22px; height: 5px; border-radius: 3px; margin-right: 8px; vertical-align: middle; }
+.xv-guide-nav { display: flex; gap: 6px; flex: 0 0 auto; }
+.xv-guide-nav button { padding: 8px 13px; border-radius: 9px; border: 1px solid var(--ws-line-hi); background: rgba(255, 255, 255, 0.05); color: var(--ws-ink); font-size: 0.84rem; font-weight: 600; white-space: nowrap; }
+.xv-guide-nav button:disabled { opacity: 0.4; }
+.xv-guide-nav button.go { background: var(--ws-accent); border-color: var(--ws-accent); color: #04101c; }
+.gd-step3d { position: relative; height: min(52dvh, 460px); min-height: 320px; margin-bottom: 14px; border: 1px solid var(--ws-line); border-radius: 14px; overflow: hidden; }
+@media (max-width: 760px) { .xv-guide { flex-direction: column; align-items: stretch; gap: 8px; padding: 9px 11px; } .xv-guide-nav { justify-content: space-between; } }
 .xv-wait { display: grid; place-items: center; }
 .xv-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; z-index: 2; }
 .xv-tools button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 10px; background: rgba(8, 16, 34, 0.78); color: #c4d2ea; border: 1px solid var(--ws-line-hi); font-size: 0.8rem; backdrop-filter: blur(6px); }

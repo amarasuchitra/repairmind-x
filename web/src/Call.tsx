@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -36,10 +36,8 @@ import { installWake, listenForWake, wakeAvailability } from "./ask/wakeWord";
 import { speechTag } from "./i18n/languages";
 import { CallHud } from "./hud/CallHud";
 import { useI18n } from "./i18n";
+import { useHologram } from "./hologram/useHologram.tsx";
 import type { OrbState } from "./hud/VoiceOrb";
-
-// three.js is large, so the 3D viewer loads only when an expert procedure step arrives.
-const Viewer3D = lazy(() => import("./Viewer3D").then((m) => ({ default: m.Viewer3D })));
 
 interface Props {
   serverUrl: string;
@@ -100,6 +98,8 @@ function CallView({ room, onEnd }: { room: string; onEnd: (finished: boolean) =>
   const view = useMemo(() => lastJson<SessionView>(stateStreams), [stateStreams]);
   const marker = useMemo(() => lastJson<Marker>(markerStreams), [markerStreams]);
   const alert = useMemo(() => lastJson<Alert>(alertStreams), [alertStreams]);
+
+  const hologram = useHologram(view, step3d, true);
 
   const transcripts = useTranscriptions();
   const captions = transcripts.slice(-3).map((t) => ({
@@ -326,13 +326,7 @@ function CallView({ room, onEnd }: { room: string; onEnd: (finished: boolean) =>
           onShowStill={() => activeMarker && freeze(activeMarker)}
         />
       }
-      side={
-        step3d && (
-          <Suspense fallback={<div className="viewer3d-msg">{t("call.loading3d")}</div>}>
-            <Viewer3D step={step3d} />
-          </Suspense>
-        )
-      }
+      hologram={hologram}
       tools={<ManualUpload room={room} />}
       actions={{
         circling,

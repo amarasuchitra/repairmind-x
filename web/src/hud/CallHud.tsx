@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
+import "../hologram/hologram.css";
 import type { Alert, Diagram, Marker, PartSearch, SessionView, StepView } from "../types";
 import { VoiceOrb, type OrbState } from "./VoiceOrb";
-import { Cart, Flip, Hand, Lasso, Logo, Mic, MicOff, NextStep, PhoneOff, Wake } from "../ui/Icons";
+import { Cart, Cube, Flip, Hand, Lasso, Logo, Mic, MicOff, NextStep, PhoneOff, Wake } from "../ui/Icons";
 import { AnatomyFigure, hasAnatomy } from "../anatomy/Anatomy";
 import { LanguagePicker, useI18n } from "../i18n";
 import type { Key } from "../i18n/en";
@@ -19,7 +20,8 @@ export interface CallHudProps {
   captions: Caption[];
   camera: ReactNode; // the live <video> or a placeholder
   overlay?: ReactNode; // live AR layer
-  side?: ReactNode; // 3D viewer for the current step: shown first
+  /** the steps in 3D, beside the live picture; the person opens and closes it from the dock */
+  hologram?: { open: boolean; fresh: boolean; onToggle: () => void; view: ReactNode } | null;
   tools?: ReactNode; // manual upload: shown last
   frozen: { src: string; marker: Marker } | null;
   onCloseFrozen: () => void;
@@ -104,6 +106,7 @@ export function CallHud(p: CallHudProps) {
       {/* The live view carries only the picture and what points at the real part. Everything else sits
           in the dock under it, so nothing covers what the camera sees. */}
       <div className="stage">
+        <div className="stage-main">
         <section className="camera" ref={p.hostRef}>
           {p.camera}
           {p.overlay}
@@ -114,6 +117,8 @@ export function CallHud(p: CallHudProps) {
             <div className={`risk-strip risk-${risk}`} role="status">{risk === "red" ? t("call.proOnly") : t("call.precautionsReq")}</div>
           ) : null}
         </section>
+        {p.hologram?.open && <div className="stage-holo">{p.hologram.view}</div>}
+        </div>
         <div className="dock">
           <div className="dock-line" aria-live="polite">
             {p.toast ? (
@@ -128,6 +133,11 @@ export function CallHud(p: CallHudProps) {
           </div>
           {p.actions && !p.actions.circling && (
             <div className="dock-tools">
+              {p.hologram && (
+                <button aria-label={t("holo.title")} className={`tool${p.hologram.open ? " on" : p.hologram.fresh ? " fresh" : ""}`} aria-pressed={p.hologram.open} onClick={p.hologram.onToggle}>
+                  <Cube size={18} /><span>{t("holo.title")}</span>
+                </button>
+              )}
               <button aria-label={t("call.circle")} className="tool" onClick={p.actions.onCircle} title={t("call.circle.hint")}>
                 <Lasso size={18} /><span>{t("call.circle")}</span>
               </button>
@@ -179,7 +189,6 @@ export function CallHud(p: CallHudProps) {
         </div>
         <NowCard view={v} />
         {p.parts && p.parts.length > 0 && <PartsCard parts={p.parts} />}
-        {p.side}
         <button className="hud-more" aria-expanded={details} onClick={() => setDetails((d) => !d)}>
           {details ? t("call.details.hide") : t("call.details.show")}
           <span aria-hidden className="chev" />

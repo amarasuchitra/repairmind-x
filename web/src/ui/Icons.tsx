@@ -77,3 +77,6 @@ export const Wake = ({ size, className }: P) => (
 export const Cart = ({ size, className }: P) => (
   <svg {...base(size, className)}><path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6.2" /><circle cx="10" cy="20" r="1.3" /><circle cx="17" cy="20" r="1.3" /></svg>
 );
+export const Cube = ({ size, className }: P) => (
+  <svg {...base(size, className)}><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Zm0 9v9M12 12l8-4.5M12 12 4 7.5" /></svg>
+);

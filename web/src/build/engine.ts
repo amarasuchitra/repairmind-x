@@ -33,7 +33,10 @@ export interface BudgetRow { name: string; rail: string; mA: number; peakmA: num
 
 export interface BomLine { id: string; name: string; qty: number; each: number; total: number; note?: string }
 
-export interface Step { title: string; detail: string[]; safety?: string[] }
+/** What a step is about, so the 3D view can act it out without reading its words. */
+export type StepKind = "open" | "code" | "booster" | "wire" | "voice" | "fit" | "test";
+
+export interface Step { kind: StepKind; title: string; detail: string[]; safety?: string[] }
 
 export interface Report {
   board: Board | null;
@@ -421,6 +424,7 @@ function buildSteps(project: Project, x: { board: Board | null; source: Power | 
   const kids = project.product.forKids;
   if (project.mode === "upgrade") {
     steps.push({
+      kind: "open",
       title: `Open up the ${project.product.what || "item"}`,
       detail: [
         "Take out the batteries or unplug it first.",
@@ -433,6 +437,7 @@ function buildSteps(project: Project, x: { board: Board | null; source: Power | 
   }
   if (x.board) {
     steps.push({
+      kind: "code",
       title: "Load the code first, on the desk",
       detail: [
         "Install the Arduino IDE (free) and plug the brain into your computer with a USB cable.",
@@ -446,6 +451,7 @@ function buildSteps(project: Project, x: { board: Board | null; source: Power | 
   }
   if (x.boost) {
     steps.push({
+      kind: "booster",
       title: "Set the booster to 5 V",
       detail: ["Connect only the batteries to the booster's IN pins.", "With a multimeter on OUT+ and OUT−, turn the little screw until it reads 5.0 V. Do this before anything else is connected: some come set to 12 V or more."],
       safety: ["Too high a voltage here will destroy the board and the parts in one go."],
@@ -459,6 +465,7 @@ function buildSteps(project: Project, x: { board: Board | null; source: Power | 
   }
   if (wiring.length) {
     steps.push({
+      kind: "wire",
       title: "Wire it up on a breadboard",
       detail: ["Power off while you wire. Connect all GNDs together.", ...wiring, "Power on from USB first and check each part works before using batteries."],
       safety: ["Double-check + and − on the battery box before connecting: reversed polarity destroys boards."],
@@ -467,6 +474,7 @@ function buildSteps(project: Project, x: { board: Board | null; source: Power | 
   if (has("player")) {
     const lines = project.rules.filter((r) => r.then === "say");
     steps.push({
+      kind: "voice",
       title: "Record what it says",
       detail: [
         "Format the microSD card as FAT32.",
@@ -476,6 +484,7 @@ function buildSteps(project: Project, x: { board: Board | null; source: Power | 
     });
   }
   steps.push({
+    kind: "fit",
     title: project.mode === "upgrade" ? "Fit it inside" : "Put it in the box",
     detail: [
       ...(has("speaker") ? ["Drill a few 3 mm holes where the speaker sits and glue the speaker face against them."] : []),
@@ -496,6 +505,7 @@ function buildSteps(project: Project, x: { board: Board | null; source: Power | 
     ] : undefined,
   });
   steps.push({
+    kind: "test",
     title: "Test everything",
     detail: [
       ...project.rules.map((r) => `${TRIGGERS.find((t) => t.id === r.when)!.label}: check that it does "${ACTIONS.find((a) => a.id === r.then)!.label.toLowerCase()}".`),
