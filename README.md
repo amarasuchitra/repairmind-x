@@ -325,23 +325,6 @@ Optional settings: `RMX_TRANSLATE_MODEL` (Claude model for interface translation
 `RMX_GEMINI_SET_LANGUAGE=1` (also pass the speech language code to Gemini Live; off by default because native-audio
 models choose the language themselves).
 
-## Who the live voice answers
-
-The assistant, the build coach and the repair call listen all the time, so they also hear the room.
-`agent/repairmind/voice.py` sets up the one voice they share so that it answers you and not the room:
-
-- **Model:** Gemini 3.8 Live, which may stay silent when what it hears isn't meant for it ("proactive audio").
-  Gemini 3.1 Flash Live has no such option and answers everything, so an old `RMX_GEMINI_MODEL` setting that names
-  it is replaced with 3.8 (the worker logs a warning).
-- **Rules:** `WHO_TO_ANSWER` (in `prompts.py`) tells it to stay silent for videos, TV, other people and machine noise, and never to
-  use a tool because of them. Possible danger is the exception.
-- **Sensitivity:** faint sounds no longer start a turn or interrupt it.
-- **Tools still block**, so the voice waits for the safety gates before it speaks.
-
-The hazard-word watcher still reads everything the microphone picks up, on purpose: a video that says "it's on
-fire" can stop a repair call. `python scripts/check_listening.py` plays speech meant for the mechanic and
-background speech to the real model and reports which it answered (needs `GOOGLE_API_KEY`).
-
 ## Live build coach
 
 You build the hardware; the coach does the rest. Press **Build with me live** in the camera card (or Ctrl+K, "Build with me live").
@@ -355,6 +338,33 @@ The coach gets the project's exact wires, pins, steps and code, then, one wire a
 Uploading uses `arduino-cli` on the computer that runs the agent (see `RMX_ARDUINO_CLI` in `agent/.env.example`).
 It only ever writes the sketch into its own folder under `sessions/builds/` and runs fixed `arduino-cli` commands.
 It does not control anything else on the computer.
+
+## Answering only you (`agent/repairmind/voice_lock.py`)
+
+The live voices always listen, so without this they also answer a video on your phone or people nearby. Asking the
+model to ignore background speech didn't work in tests, so the choice is made before any sound reaches it:
+
+1. Press **Teach it your voice** in the assistant panel and read one sentence. A voiceprint (a list of numbers, not a
+   recording) is saved in `sessions/voice/` on the computer that runs the agent.
+2. From then on each call compares what it hears with that voiceprint, on that computer, and passes on only your voice.
+   Everything else becomes silence, and the app says "Ignored a voice that isn't yours".
+3. **Forget my voice** goes back to answering everyone. `RMX_VOICE_LOCK=0` turns it off for all browsers. If the voice
+   model can't load, the call works as before, without the lock.
+
+Simulated with 15 recorded speakers in echoing rooms: 98% of the taught person's sentences got through (92% of answers
+under a second), and 94% of 25-second stretches of someone else talking were fully silent. When the person talked over a
+video, 77% of sentences got through. Real rooms and microphones will differ.
+
+What it can't do:
+- Your own voice in a video still passes, and a very similar voice sometimes does.
+- It needs about a second of speech to decide, so answers start a little later.
+- A warning shouted by someone else isn't heard, nor is a machine's sound: the checks that watch for danger words only
+  hear you.
+- The voiceprint belongs to one browser: teach it again on your phone.
+- The browser's own speech recognition, used when the live voice can't connect, isn't filtered.
+
+The voice model is NVIDIA NeMo TitaNet-small ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), run with
+sherpa-onnx. It is downloaded once (40 MB) and its checksum is verified.
 
 ## Run it
 

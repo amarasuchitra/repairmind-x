@@ -7,6 +7,7 @@ import {
   useTranscriptions,
   useVoiceAssistant,
 } from "@livekit/components-react";
+import { IgnoredNote } from "../voice/IgnoredNote.tsx";
 import type { ToolCall } from "./tools.ts";
 
 export const TOPIC_CONTEXT = "rmx.guide.ctx";
@@ -38,6 +39,7 @@ export function GuideLive({ serverUrl, token, ...hooks }: { serverUrl: string; t
       onDisconnected={() => hooks.onEnd()} onError={(e) => hooks.onEnd(e.message)} style={{ display: "contents" }}>
       <Inner {...hooks} />
       <RoomAudioRenderer />
+      <IgnoredNote />
     </LiveKitRoom>
   );
 }

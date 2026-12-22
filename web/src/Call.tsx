@@ -33,6 +33,7 @@ import {
 import { ARLayer } from "./ar/ARLayer";
 import { CircleAsk, type CircleAskPayload } from "./ask/CircleAsk";
 import { installWake, listenForWake, wakeAvailability } from "./ask/wakeWord";
+import { IgnoredNote } from "./voice/IgnoredNote";
 import { speechTag } from "./i18n/languages";
 import { CallHud } from "./hud/CallHud";
 import { useI18n } from "./i18n";
@@ -61,6 +62,7 @@ export function Call({ serverUrl, token, room, onEnd }: Props) {
     >
       <CallView room={room} onEnd={onEnd} />
       <RoomAudioRenderer />
+      <IgnoredNote />
     </LiveKitRoom>
   );
 }

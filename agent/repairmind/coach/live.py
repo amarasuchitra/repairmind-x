@@ -11,7 +11,6 @@ from livekit.agents import Agent, JobContext, RunContext, function_tool
 
 from .. import vision
 from ..frames import FrameGrabber
-from ..prompts import WHO_TO_ANSWER
 from . import board
 from .brief import Brief, BuildState
 from .prompt import COACH_INSTRUCTIONS
@@ -43,7 +42,7 @@ class Coach(Agent):
         self._busy = asyncio.Lock()  # one upload at a time
 
     def _instructions(self, state: BuildState) -> str:
-        return "\n\n".join(filter(None, [COACH_INSTRUCTIONS, WHO_TO_ANSWER, state.for_model(), self.rules]))
+        return COACH_INSTRUCTIONS + "\n\n" + state.for_model() + ("\n\n" + self.rules if self.rules else "")
 
     async def publish(self, topic: str, payload: dict) -> None:
         try:
