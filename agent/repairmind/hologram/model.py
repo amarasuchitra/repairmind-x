@@ -23,7 +23,7 @@ CACHE_SIZE = 64
 # how the page can draw a part (web/src/hologram/detail.ts)
 Look = Literal["blades", "cage", "motor", "disc", "pulley", "gear", "coil", "drum", "lens", "can", "screw", "knob",
                "ring", "pcb", "chip", "battery", "keyboard", "screen", "plug", "vented", "heatsink", "port", "arm",
-               "panel"]
+               "panel", "tyre", "spokes"]
 
 
 class Part(BaseModel):
@@ -38,6 +38,18 @@ class Part(BaseModel):
                              description="[x, y, z] it travels to come off the device; [0,0,0] if it stays")
     aliases: list[str] = Field(default_factory=list, max_length=12, description="other names used in repair steps")
     look: Look | None = Field(default=None, description="the real-life form closest to this part; null if none fits")
+
+
+class Check(BaseModel):
+    """A step the assistant wants to act out, before it is drawn."""
+    device: str = Field(min_length=2, max_length=200)
+    steps: list[str] = Field(default_factory=list, max_length=20)
+
+
+def check(req: Check) -> dict:
+    """The same plain-code safety reading as everywhere else: a job for a professional is never acted out."""
+    a = safety.assess(". ".join([req.device, *(s[:600] for s in req.steps)]))
+    return {"ok": a.level is not safety.RiskLevel.RED, "reasons": a.reasons[:4]}
 
 
 class Model(BaseModel):

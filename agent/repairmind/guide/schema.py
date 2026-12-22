@@ -27,6 +27,7 @@ Tool = Literal[
     "rethink_design",       # note: send the failed checks back to the engineer for a redesign
     "open_full_lab",        # open the full design lab page with this design
     "show_step",            # n: show build step n
+    "show_hologram",        # device, step: act a repair step out in 3D on a hologram of the device
     "step_done",            # n: mark build step n done
     # the whole app lives in one workspace: these open its other tools as panels beside the conversation
     "open_panel",           # panel: repair_call, design_lab, builder, redesign, inspection, library

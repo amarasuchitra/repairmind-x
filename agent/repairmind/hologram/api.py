@@ -9,6 +9,11 @@ from . import model
 router = APIRouter(prefix="/api/hologram")
 
 
+@router.post("/check")
+async def check(req: model.Check) -> dict:
+    return model.check(req)
+
+
 @router.post("")
 async def make(req: model.Request) -> dict:
     try:

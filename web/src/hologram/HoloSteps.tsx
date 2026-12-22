@@ -28,6 +28,8 @@ function useModel(device: string, words: string[], ask: boolean): { model: HoloM
   const tried = useRef(new Set<string>());
   const last = words[words.length - 1] ?? "";
   const known = made.has(device);
+  // a wheel is a wheel: its ready-made shape stays, and only parts it lacks are added
+  const keep = known || general.family === "bicycle wheel";
   const missing = known && !!last && !readStep(last, model.parts).acts.length;
   useEffect(() => {
     if (!ask || !device) return;
@@ -36,7 +38,7 @@ function useModel(device: string, words: string[], ask: boolean): { model: HoloM
     tried.current.add(key);
     fetch("/api/hologram", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ device: device.slice(0, 200), words: words.slice(-6).map((x) => x.slice(0, 600)), have: known ? model.parts : [] }),
+      body: JSON.stringify({ device: device.slice(0, 200), words: words.slice(-6).map((x) => x.slice(0, 600)), have: keep ? model.parts : [] }),
     }).then((r) => {
       // 422: the safety rules keep people out of this device. Any other answer means they don't.
       if (r.status === 422) setCheck("pro");
@@ -44,7 +46,8 @@ function useModel(device: string, words: string[], ask: boolean): { model: HoloM
       return r.ok ? r.json() : null;
     }).then((x) => {
       const m = cleanModel(x);
-      if (m) { made.set(device, m); redraw((n) => n + 1); }
+      // parts already on screen keep their own shape, with everything the server doesn't know about
+      if (m) { if (keep) m.parts = m.parts.map((p) => model.parts.find((q) => q.name === p.name) ?? p); made.set(device, m); redraw((n) => n + 1); }
     }).catch(() => undefined); // the general shape stays
   }, [ask, device, last, known, missing]); // eslint-disable-line react-hooks/exhaustive-deps
   return { model, check };

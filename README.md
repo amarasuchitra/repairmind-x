@@ -221,7 +221,8 @@ Each run is saved in `agent/evals/results/` and compared with the previous one, 
 ## Three screens: intro, start page, assistant
 
 The app has three screens. The **intro** and the scrolling **start page** are unchanged. Everything after them happens
-on one **assistant** screen (`#assistant`, `web/src/workspace/`), laid out like a workbench: navigation and your
+on one **assistant** screen (`web/src/workspace/`), which opens on a home window straight after the intro (the scrolling
+start page is now "How it works", `#tour`), laid out like a workbench: navigation and your
 projects on the left, a top bar (project picker, whether the AI is online, the time, your profile), **the product in
 3D in the middle**, the live camera and the current build step under it, and the assistant on the right (its orb,
 the conversation, a waveform, mute, a big "Tap to speak" and stop). Nothing is a separate page any more: the live
@@ -262,6 +263,19 @@ in place of the 3D view, and the assistant can open them itself.
 | Tools it drives | `web/src/workspace/tools.ts`, `Workspace.tsx` | The idea analyst, the parts checker and fixes, behaviours, the virtual bench, the 3D body, the design lab's engineer and rethink loop, build steps, plus: open any panel, start the live repair call, search the library, ask for a photo (opens the camera), check a photo of the real build, show the buying list, download the build pack. |
 | Ways in | `Workspace.tsx` | Type; dictate (mic); **voice mode** (hands-free: it listens, answers out loud, listens again; works in Chrome, Edge and Safari); take a photo with the camera; share the screen (one frame is sent); upload files or a whole folder; drag and drop. |
 | Chats | browser storage (`rmx.chats`, `rmx.chat.<id>`) | Each chat keeps its own conversation and project; switching chats switches the project every panel sees. |
+
+### Tasks and reminders
+
+Say or type "remind me in two hours to take the clamp off", "every three months, clean the AC filter" or "add M3 screws to
+my tasks", to the assistant or during a live repair or build call. The **Reminders** panel shows, adds and changes them.
+
+- **Where:** `agent/repairmind/reminders/` (one file each in `sessions/reminders/`), `web/src/reminders/`, `/api/reminders`.
+- **Times** are worked out by plain code from what the person said, in the computer's own time zone, never by the model.
+- **Ringing:** the API server checks every 5 seconds and shows a Windows pop-up, so the browser can be closed. The page
+  shows a card with Done, In 10 minutes and Tomorrow. `RMX_REMINDER_POPUPS=0` turns the pop-ups off.
+- **Limits:** nothing rings while the computer is off or asleep, or while the API server isn't running; what was missed
+  shows once when it is back. **Add to calendar** gives an `.ics` file, so a phone can ring instead. Elsewhere than
+  Windows, reminders show on the page only. Anyone who can open the app on your network sees the same list.
 
 ### Building real things precisely
 
