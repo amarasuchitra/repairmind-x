@@ -92,7 +92,7 @@ class GuideVoice(Agent):
 
         Args:
             tool: The tool name, e.g. understand_idea, start_build, check, show, test_on_bench, shape_body,
-                show_step, step_done, open_panel, show_buy_list, export_build_pack, ask_for_photo.
+                show_step, step_done, open_panel, show_buy_list, export_build_pack, ask_for_photo, read_github, use_laptop.
             args_json: Its arguments as a JSON object, e.g. {"view": "wiring"} or {"n": "2"}. {} when none.
             why: A few words the screen shows while it runs, in the person's language.
         """

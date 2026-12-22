@@ -22,6 +22,7 @@ const BuildCall = lazy(() => import("./BuildCall.tsx").then((m) => ({ default: m
 import type { ShellSpec } from "../sim/shell.ts";
 import { buildPack, buyCsv, buyList, buyText, readings, toolsFor, wireList, wiresText, type ToolLine } from "./precision.ts";
 import { APPS, isApp, type AppId } from "./apps.ts";
+import { LaptopCard, laptopArgs, type LaptopAsk, type LaptopReply } from "./Laptop.tsx";
 import { analyze, short, type Report } from "../build/engine.ts";
 import { BY_ID } from "../build/parts.ts";
 import { parseProject, type Project } from "../build/project.ts";
@@ -244,6 +245,10 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   const [coachNote, setCoachNote] = useState("");
   const [saveAsked, setSaveAsked] = useState(false);
   const [callErr, setCallErr] = useState("");
+  // laptop access: null until known, or when this device isn't the laptop itself
+  const [laptop, setLaptop] = useState<boolean | null>(null);
+  const [laptopAsk, setLaptopAsk] = useState<LaptopAsk | "offer" | null>(null);
+  const [laptopBusy, setLaptopBusy] = useState(false);
   const [accepted, setAccepted] = useState(!!callNow);
   // after a call: the repair summary, in the same panel
   const [summaryRoom, setSummaryRoom] = useState<string | null>(null);
@@ -272,6 +277,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
 
   useEffect(() => {
     fetch("/api/guide/status").then((r) => r.json()).then((s) => setReady(!!s.ready)).catch(() => setReady(false));
+    void post<{ allowed: boolean; on: boolean }>("/api/laptop/status", {}).then((r) => setLaptop(r.ok && r.data.allowed ? r.data.on : null));
   }, []);
   useEffect(() => { if (m.messages.length || busy) endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [m.messages.length, busy]);
   useEffect(() => () => { try { speechSynthesis.cancel(); } catch { /* no speech */ } }, []);
@@ -474,6 +480,21 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
         if (!cur.project) return "No project yet.";
         downloadPack(cur.project);
         return "The build pack (wiring table, code, parts, steps and test readings) was downloaded as a Markdown file, and the code as an .ino file.";
+      case "read_github": {
+        const r = await post<{ text: string }>("/api/github/read", { url: (a.url ?? "").slice(0, 500), path: (a.path ?? "").slice(0, 400) });
+        return r.ok ? r.data.text : `Couldn't read it: ${r.detail}`;
+      }
+      case "use_laptop": {
+        const r = await post<LaptopReply>("/api/laptop/do", laptopArgs(a));
+        if (!r.ok) return r.detail;
+        if (r.data.off) {
+          if (laptop === null) return r.data.text;
+          setLaptopAsk("offer");
+          return `${r.data.text} A card on the screen asks the person to turn it on. Wait for them.`;
+        }
+        if (r.data.ask) setLaptopAsk(r.data.ask);
+        return r.data.text;
+      }
       default:
         return `Unknown tool ${call.tool}.`;
     }
@@ -488,6 +509,36 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
       check ? `Last photo check: ${check.summary}; power on: ${check.power_on ? "yes" : "not yet"}.` : "",
       profile && !profile.guest && profile.name ? `Their name: ${profile.name.split(" ")[0]}.` : "",
     ].filter(Boolean).join(" ");
+  }
+
+  /** Tell the assistant what came of a card, in whichever conversation is running, so it can carry on. */
+  function laptopResult(text: string, brief: string) {
+    say({ role: "tool", text: `LAPTOP RESULT: ${text}`, brief, at: Date.now() });
+    if (liveSend.current) liveSend.current(`LAPTOP RESULT (from the app, not the person): ${text}`);
+    else void talkRef.current();
+  }
+  async function switchLaptop(on: boolean) {
+    setLaptopBusy(true);
+    const r = await post<{ on: boolean }>("/api/laptop/switch", { on });
+    setLaptopBusy(false);
+    setLaptopAsk(null);
+    if (!r.ok) { setError({ text: t("lt.failed", { msg: r.detail }), retry: false }); return; }
+    setLaptop(r.data.on);
+  }
+  async function answerLaptop(ok: boolean) {
+    const ask = laptopAsk;
+    if (!ask || laptopBusy) return;
+    if (ask === "offer") {
+      if (!ok) { setLaptopAsk(null); return; }
+      await switchLaptop(true);
+      if (W.current.memory.messages.length) laptopResult("The person turned laptop access on. Do what they asked for.", t("lt.name"));
+      return;
+    }
+    setLaptopBusy(true);
+    const r = await post<{ ok: boolean; text: string }>("/api/laptop/answer", { id: ask.id, ok });
+    setLaptopBusy(false);
+    setLaptopAsk((cur) => (cur === ask ? null : cur)); // a newer card may have replaced it
+    laptopResult(r.ok ? r.data.text : r.detail, ask.title);
   }
 
   // --- panels, the live call, photos and downloads -------------------------------------------------------------------
@@ -859,12 +910,14 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, [panelOpen, cmdOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggleLaptop = () => { if (laptop) void switchLaptop(false); else setLaptopAsk("offer"); };
   const commands: Cmd[] = [
     ...TABS.map((k, i) => ({ id: `tab-${k}`, label: t("cmd.show", { what: t(`ws.tab.${k}` as Key) }), hint: String(i + 1), run: () => { closePanel(); setTab(k); } })),
     { id: "ask", label: t("cmd.ask"), hint: "/", run: () => askRef.current?.focus() },
     { id: "coach", label: t("bc.start"), hint: t("bc.startHint"), run: () => void startCoach() },
     ...(["builder", "design_lab", "repair_call", "redesign", "inspection", "library"] as const).map((id) => ({ id: `app-${id}`, label: t(`ws.app.${id}` as Key), hint: t(`ws.app.${id}.d` as Key), run: () => openApp(id) })),
     ...(w.project ? [{ id: "pack", label: t("ws.pack"), run: () => downloadPack(w.project!) }] : []),
+    ...(laptop === null ? [] : [{ id: "laptop", label: t("lt.name"), hint: t(laptop ? "lt.on" : "lt.off"), run: toggleLaptop }]),
     { id: "new", label: t("ws.newProject"), run: () => switchChat(null) },
   ];
   const live = report ?? SAMPLE_REPORT;
@@ -928,6 +981,11 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
         </nav>
 
         <div className="ws-side-foot">
+          {laptop !== null && (
+            <button className={`lt-switch${laptop ? " on" : ""}`} role="switch" aria-checked={laptop} onClick={toggleLaptop}>
+              <i aria-hidden /><span><b>{t("lt.name")}</b><small>{t(laptop ? "lt.on" : "lt.off")}</small></span>
+            </button>
+          )}
           <div className="ws-badge">
             <Shield size={18} />
             <span><b>{t("ws.badge")}</b><small>{t("ws.badge.d")}</small></span>
@@ -936,6 +994,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
       </aside>
       {side && <div className="ws-scrim" onClick={() => setSide(false)} aria-hidden />}
 
+      {laptopAsk && <LaptopCard ask={laptopAsk} busy={laptopBusy} onAnswer={(ok) => void answerLaptop(ok)} />}
       <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)} commands={commands} />
       <main className="ws-main lab">
         <header className="ws-top">
