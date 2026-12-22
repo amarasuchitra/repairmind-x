@@ -121,7 +121,8 @@ def build(state: RepairSession) -> dict:
                         for p in state.precautions_required],
         "steps": steps,
         "failed_part": state.failed_part.get("part", "") if state.failed_part else "",
-        "parts": [{"part": p.get("part", ""), "number": p.get("number", ""), "links": p.get("links", [])}
+        "parts": [{"part": p.get("part", ""), "number": p.get("number", ""), "links": p.get("links", []),
+                   "offers": p.get("offers", [])}
                   for p in state.parts],
         "next_time": next_time,
         "notes": notes(state),
@@ -152,6 +153,8 @@ def to_markdown(s: dict) -> str:
         for p in s["parts"]:
             links = ", ".join(f"[{lk['shop']}]({lk['url']})" for lk in p["links"])
             lines.append(f"- {p['part']}" + (f" ({p['number']})" if p["number"] else "") + f": {links}")
+            lines += [f"  - [{o['title']}]({o['url']}) at {o['shop']}: {o['price']:g} {o['currency']} when checked"
+                      for o in p.get("offers", [])]
         lines += ["", "_Check the part number on the old part before buying._", ""]
     if s["next_time"]:
         lines += ["## Next time", *[f"- {x}" for x in s["next_time"]], ""]

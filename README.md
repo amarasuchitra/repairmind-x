@@ -305,6 +305,23 @@ Without an AI key, `web/src/build/assess.ts` gives a basic offline analysis from
 so the flow still works. The generated sketches are syntax-checked in development, not compiled against the
 real Arduino toolchain: compile before flashing.
 
+## Finding and ordering parts (`#products`)
+
+Ask the assistant ("find me a cheap SG90 servo", "price the parts for this build") or open **Find products** in the side
+menu. The server (`agent/repairmind/shop/`) asks real shops at that moment and compares what they answer. A language
+model never supplies a price.
+
+- **Where prices come from.** Shopify's catalogue for shopping assistants (thousands of shops, filtered to those that
+  send from your country) and, for India, Robocraze, QuartzComponents and ThinkRobotics directly. No key is needed. Add
+  your own shops with `RMX_SHOP_STORES`. Robu, Amazon and Flipkart don't let programs read their pages, so they get a
+  search link. With a free `SERPAPI_API_KEY`, Google Shopping is compared too, which covers many of them.
+- **What "Best buy" means.** The title must match what was asked (every number in it, and the brand), it isn't sold out,
+  and it is the lowest price including the shop's stated delivery. Shops abroad come last. A price far below every other
+  shop's is shown with a warning and never picked. Always read the listing before you pay.
+- **Ordering.** Offers go on an order list, grouped by shop. For the shops asked directly, one button opens the shop's
+  checkout with everything in it. You pay there; the app never buys anything.
+- **Another country.** Pick it in the panel, or set `RMX_SHOP_REGION`.
+
 ## Languages
 
 The whole app speaks 16 languages: English, Hindi, Bengali, Telugu, Marathi, Tamil, Gujarati, Kannada, Malayalam,

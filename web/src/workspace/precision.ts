@@ -183,7 +183,7 @@ export function readingsText(report: Report): string {
 }
 export function buyText(report: Report): string {
   const { lines, total } = buyList(report);
-  return lines.map((l) => `${l.qty} × ${l.name} ₹${l.total}`).join("\n") + `\nTotal ₹${total}. Shop links shown on screen (Robu, Amazon.in, Robocraze).`;
+  return lines.map((l) => `${l.qty} × ${l.name} ₹${l.total}`).join("\n") + `\nTotal ₹${total}. These are typical prices, not live ones: compare_build_prices reads today's. Shop links shown on screen (Robu, Amazon.in, Robocraze).`;
 }
 
 // --- the tools and instruments the build needs ---------------------------------------------------------------------

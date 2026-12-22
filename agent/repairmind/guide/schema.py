@@ -36,6 +36,10 @@ Tool = Literal[
     "ask_for_photo",        # what: ask the person to take a photo with the camera (opens the camera)
     "check_build_photo",    # check the person's latest photo of their real build against the wiring list
     "show_buy_list",        # the parts list with quantities, prices and where to buy
+    "find_products",        # q, qty, max_price: live offers from shops for one thing, cheapest good match first
+    "compare_build_prices",  # live prices for every part of the build, cheapest and from one shop
+    "add_to_order",         # n, item: put offer n (of list item number item) on the order list
+    "mark_order",           # n, status: the person said they ordered it, or it arrived
     "export_build_pack",    # download everything needed to build it: wiring table, code, parts, steps, tests
 ]
 

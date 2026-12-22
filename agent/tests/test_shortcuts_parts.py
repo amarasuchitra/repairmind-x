@@ -50,9 +50,10 @@ def test_corrupt_store_is_ignored(tmp_path):
 
 def test_part_links_are_searches_never_prices(monkeypatch):
     monkeypatch.delenv("RMX_PART_SHOPS", raising=False)
+    monkeypatch.delenv("RMX_SHOP_REGION", raising=False)
     f = parts.find("Bosch", "WAN28", "drain pump", "00145338")
     assert f["query"] == "Bosch 00145338 drain pump"
-    assert {lk["shop"] for lk in f["links"]} >= {"iFixit", "eBay"}
+    assert {lk["shop"] for lk in f["links"]} >= {"Amazon.in", "Flipkart"}
     for lk in f["links"]:
         u = urlparse(lk["url"])
         assert u.scheme == "https"
@@ -66,7 +67,7 @@ def test_custom_shops_must_be_https(monkeypatch):
     monkeypatch.setenv("RMX_PART_SHOPS", "Local|https://shop.example/s?q={q},Bad|http://x/{q},NoQ|https://y/")
     assert parts.shops() == [("Local", "https://shop.example/s?q={q}")]
     monkeypatch.setenv("RMX_PART_SHOPS", "Bad|javascript:alert({q})")
-    assert parts.shops() == parts.DEFAULT_SHOPS
+    assert parts.shops() == parts.default_shops()
 
 
 def test_parts_and_shortcuts_reach_the_summary():

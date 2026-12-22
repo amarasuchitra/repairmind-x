@@ -22,6 +22,7 @@ const GuideLive = lazy(() => import("./GuideLive.tsx").then((m) => ({ default: m
 const BuildCall = lazy(() => import("./BuildCall.tsx").then((m) => ({ default: m.BuildCall })));
 import type { ShellSpec } from "../sim/shell.ts";
 import { buildPack, buyCsv, buyList, buyText, readings, toolsFor, wireList, wiresText, type ToolLine } from "./precision.ts";
+import { addOrders, foundText, itemsFor, ordersText, searchShops, setStatus, shopNow, toOrder } from "../shop/shop.ts";
 import { APPS, NAV, isApp, type AppId } from "./apps.ts";
 import { KINDS, chatsIn, heldWork, newId, showSteps, stepList as readSteps, parseChats, parseProjects, parseRepair, repairFrom, touch, type ChatMeta, type ProjectKind, type ProjectMeta, type Repair } from "./chats.ts";
 import { KindIcon, Sidebar } from "./Sidebar.tsx";
@@ -47,6 +48,7 @@ const Lab = lazy(() => import("../lab/Lab.tsx").then((m) => ({ default: m.Lab })
 const Builder = lazy(() => import("../build/Builder.tsx").then((m) => ({ default: m.Builder })));
 const Redesign = lazy(() => import("../redesign/Redesign.tsx").then((m) => ({ default: m.Redesign })));
 const Inspect = lazy(() => import("../Inspect.tsx").then((m) => ({ default: m.Inspect })));
+const Products = lazy(() => import("../shop/Products.tsx").then((m) => ({ default: m.Products })));
 const Demo = lazy(() => import("../Demo.tsx").then((m) => ({ default: m.Demo })));
 // the 3D view loads after the rest of the screen, so the conversation is ready first
 const Exploded = lazy(() => import("./Exploded.tsx").then((m) => ({ default: m.Exploded })));
@@ -558,6 +560,36 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
         setApp(null);
         setMem({ view: "buy" });
         return buyText(analyze(cur.project));
+      case "find_products": {
+        const q = (a.q || a.query || a.name || "").trim();
+        if (q.length < 2) return "Say what to search for.";
+        openApp("products");
+        const f = await searchShops([{ query: q, qty: Math.min(500, Math.max(1, Math.round(Number(a.qty)) || 1)) }], Number(a.max_price) > 0 ? Number(a.max_price) : undefined);
+        return typeof f === "string" ? "The product search couldn't be reached. Don't state any price." : foundText(f);
+      }
+      case "compare_build_prices": {
+        if (!cur.project?.parts.length) return "No parts in the project yet.";
+        openApp("products");
+        const f = await searchShops(itemsFor(analyze(cur.project)));
+        return typeof f === "string" ? "The product search couldn't be reached. Don't state any price." : foundText(f);
+      }
+      case "add_to_order": {
+        const r = shopNow().found?.results[(Math.round(Number(a.item)) || 1) - 1];
+        const o = r?.offers[(Math.round(Number(a.n)) || 1) - 1];
+        if (!r || !o) return "There's no such offer in the last search. Search again first.";
+        if (o.in_stock === false) return "That one is sold out. Suggest another.";
+        addOrders([toOrder(r, o)]);
+        openApp("products");
+        return `On the order list: ${o.order} × ${o.title} from ${o.shop}. It is not ordered yet: the person opens the shop from the list and pays there.`;
+      }
+      case "mark_order": {
+        const o = shopNow().orders[(Math.round(Number(a.n)) || 0) - 1];
+        const status = (a.status ?? "").trim().toLowerCase();
+        if (!o) return "There's no such line on the order list.";
+        if (status !== "ordered" && status !== "arrived") return 'Status must be "ordered" or "arrived".';
+        setStatus([o.id], status);
+        return `Marked ${o.title} as ${status}.`;
+      }
       case "export_build_pack":
         if (!cur.project) return "No project yet.";
         downloadPack(cur.project);
@@ -573,6 +605,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     return [
       `\n\nSCREEN: panel open: ${app ?? (W.current.memory.view !== "none" ? `view ${W.current.memory.view}` : "none")}. Live repair call: ${call ? "in progress" : "not running"}.`,
       here ? `This chat is in their ${here.kind === "inspect" ? "manufacturing checks" : here.kind} project "${here.name}".` : "",
+      ordersText(shopNow().orders),
       !here && pick ? `On the home window they chose: ${pick === "inspect" ? "manufacturing checks" : pick}.` : "",
       W.current.repair ? `Repair: ${W.current.repair.device}${W.current.repair.diagnosis ? `, diagnosis: ${W.current.repair.diagnosis}` : ""}.${W.current.repair.steps.length ? ` Steps shown on its 3D hologram so far: ${W.current.repair.steps.map((s) => s.text).join(" | ").slice(0, 1200)}` : ""}` : "",
       ph ? `Latest photo: ${ph.name}.` : "No photo sent yet.",
@@ -586,7 +619,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   function openApp(id: AppId | null) {
     setApp(id);
     if (id) setSide(false);
-    if (id === "repair_call" || id === "builder" || id === "design_lab" || id === "inspection") setWide(true);
+    if (id === "repair_call" || id === "builder" || id === "design_lab" || id === "inspection" || id === "products") setWide(true);
   }
 
   async function startCall(room?: string) {
@@ -984,7 +1017,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     ...TABS.map((k, i) => ({ id: `tab-${k}`, label: t("cmd.show", { what: t(`ws.tab.${k}` as Key) }), hint: String(i + 1), run: () => { closePanel(); setHolo(false); setPeek(true); setTab(k); } })),
     { id: "ask", label: t("cmd.ask"), hint: "/", run: () => askRef.current?.focus() },
     { id: "coach", label: t("bc.start"), hint: t("bc.startHint"), run: () => void startCoach() },
-    ...(["builder", "design_lab", "repair_call", "redesign", "inspection", "library"] as const).map((id) => ({ id: `app-${id}`, label: t(`ws.app.${id}` as Key), hint: t(`ws.app.${id}.d` as Key), run: () => openApp(id) })),
+    ...(["builder", "design_lab", "repair_call", "redesign", "inspection", "products", "library"] as const).map((id) => ({ id: `app-${id}`, label: t(`ws.app.${id}` as Key), hint: t(`ws.app.${id}.d` as Key), run: () => openApp(id) })),
     ...(w.project ? [{ id: "pack", label: t("ws.pack"), run: () => downloadPack(w.project!) }] : []),
     { id: "new", label: t("ws.untitled"), run: () => openChat(null, null) },
     { id: "tour", label: t("ws.tour"), run: onTour },
@@ -1095,6 +1128,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
                     {app === "builder" && <Builder onBack={() => setApp(null)} />}
                     {app === "redesign" && <Redesign onBack={() => setApp(null)} />}
                     {app === "inspection" && <Inspect onBack={() => setApp(null)} />}
+                    {app === "products" && <Products buildItems={report ? itemsFor(report) : null} />}
                     {app === "library" && <Library />}
                     {app === "demo" && <div className="ws-call"><Demo /></div>}
                   </Suspense>
@@ -1145,6 +1179,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
                 {tab === "spec" && <SpecPane project={w.project ?? SAMPLE} report={report ?? SAMPLE_REPORT} sample={!w.project} />}
                 {tab === "tools" && <ToolsPane project={w.project ?? SAMPLE} report={report ?? SAMPLE_REPORT} sample={!w.project} />}
                 {tab === "shop" && <ShopPane report={report ?? SAMPLE_REPORT} sample={!w.project}
+                  onCompare={() => { openApp("products"); void searchShops(itemsFor(report ?? SAMPLE_REPORT)); }}
                   onCsv={() => download(`${((w.project ?? SAMPLE).name || "parts").replace(/\W+/g, "-")}-parts.csv`, buyCsv(report ?? SAMPLE_REPORT), "text/csv")}
                   onPack={() => downloadPack(w.project ?? SAMPLE)} />}
               </div>
@@ -2057,7 +2092,7 @@ function SpecPane({ project, report, sample }: { project: Project; report: Repor
 }
 
 /** Every part to buy, with quantity, typical price and buttons that open the shops. */
-function ShopPane({ report, sample, onCsv, onPack }: { report: Report; sample: boolean; onCsv: () => void; onPack: () => void }) {
+function ShopPane({ report, sample, onCompare, onCsv, onPack }: { report: Report; sample: boolean; onCompare: () => void; onCsv: () => void; onPack: () => void }) {
   const { t, auto } = useI18n();
   const { lines, total } = buyList(report);
   return (
@@ -2066,8 +2101,9 @@ function ShopPane({ report, sample, onCsv, onPack }: { report: Report; sample: b
       <div className="ws-pane-head">
         <div><h2>{t("ws.shop.title")}</h2><p className="ws-pane-sub">{t("ws.shop.sub")}</p></div>
         <span className="ws-grow" />
+        <button className="lab-btn solid" onClick={onCompare}>{t("shop.today")}</button>
         <button className="lab-btn" onClick={onCsv}>{t("ws.buy.csv")}</button>
-        <button className="lab-btn solid" onClick={onPack}>{t("ws.pack")}</button>
+        <button className="lab-btn" onClick={onPack}>{t("ws.pack")}</button>
       </div>
       <ul className="ws-shoplist">
         {lines.map((l) => (

@@ -1,0 +1,50 @@
+.shop { padding: 16px 18px 24px; display: flex; flex-direction: column; gap: 14px; }
+.shop h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.shop h3 { margin: 0 0 6px; font-size: 0.95rem; display: flex; justify-content: space-between; gap: 10px; }
+.shop ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.shop > .lab-btn { align-self: flex-start; }
+.shop-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.shop-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.76rem; color: var(--ws-dim); }
+.shop-form input, .shop-form select { height: 40px; box-sizing: border-box; padding: 0 11px; border-radius: 10px; font: inherit; font-size: 0.92rem; color: var(--ws-ink); background: rgba(10, 20, 40, 0.8); border: 1px solid var(--ws-line); }
+.shop-form input[type="number"] { width: 92px; }
+.shop-form .shop-q { flex: 1 1 240px; min-width: 0; }
+.shop-offer { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ws-line); background: rgba(10, 20, 40, 0.55); }
+.shop-offer.best { border-color: rgba(62, 207, 142, 0.6); background: rgba(62, 207, 142, 0.07); }
+.shop-offer.out { opacity: 0.6; }
+.shop-offer img, .shop-noimg { width: 54px; height: 54px; object-fit: contain; border-radius: 8px; background: #fff; }
+.shop-noimg { background: rgba(70, 226, 255, 0.07); }
+.shop-what { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.shop-what b { font-size: 0.92rem; line-height: 1.35; overflow-wrap: anywhere; }
+.shop-what small, .shop-price small { color: var(--ws-dim); font-size: 0.78rem; }
+.shop-what em { font-style: normal; font-size: 0.74rem; font-weight: 700; color: #6fe3b0; }
+.shop .shop-warn { color: #f5d49a; }
+.shop-price { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; }
+.shop-act { display: flex; gap: 6px; flex-wrap: wrap; }
+.shop-offer .shop-act { flex-direction: column; min-width: 128px; }
+.shop-offer .shop-act a { justify-content: center; }
+.shop button.ws-buy-btn { font-family: inherit; cursor: pointer; justify-content: center; }
+.shop button.ws-buy-btn:disabled { opacity: 0.6; cursor: default; }
+.shop a.lab-btn { text-decoration: none; }
+.shop-note { margin: 8px 0 0; font-size: 0.8rem; line-height: 1.5; color: var(--ws-dim); }
+.shop-else { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 0.8rem; color: var(--ws-dim); }
+.shop-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.shop-way { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(70, 226, 255, 0.3); background: rgba(47, 125, 255, 0.08); }
+.shop-way b { font-size: 1.25rem; }
+.shop-way span { font-size: 0.82rem; color: var(--ws-dim); line-height: 1.45; flex: 1; }
+.shop-item { border: 1px solid var(--ws-line); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; }
+.shop-item summary { cursor: pointer; display: flex; justify-content: space-between; gap: 12px; font-size: 0.9rem; }
+.shop-item summary b { text-align: end; }
+.shop-item[open] summary { margin-bottom: 10px; }
+.shop-orders { border-top: 1px solid var(--ws-line); padding-top: 14px; }
+.shop-group { padding: 12px 14px; margin-bottom: 10px; border-radius: 12px; border: 1px solid var(--ws-line); background: rgba(10, 20, 40, 0.55); }
+.shop-group .shop-act { margin-top: 10px; }
+.shop-orders li { display: flex; align-items: center; gap: 10px; font-size: 0.88rem; }
+.shop-orders li a { flex: 1; min-width: 0; color: var(--ws-ink); overflow-wrap: anywhere; }
+.shop-st { font-size: 0.76rem; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--ws-line); }
+.shop-st.arrived { color: #6fe3b0; }
+@media (max-width: 620px) {
+  .shop { padding: 14px 12px 20px; }
+  .shop-offer { grid-template-columns: 54px minmax(0, 1fr) auto; }
+  .shop-offer .shop-act { grid-column: 1 / -1; flex-direction: row; }
+  .shop-offer .shop-act > * { flex: 1; min-height: 40px; justify-content: center; }
+}

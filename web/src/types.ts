@@ -63,7 +63,10 @@ export interface PartSearch {
   number: string;
   query: string;
   links: { shop: string; url: string }[];
+  /** live offers, cheapest first; they arrive a moment after the links */
+  offers?: PartOffer[];
 }
+export interface PartOffer { title: string; shop: string; price: number; currency: string; url: string; in_stock: boolean | null }
 
 /** Teach mode: numbered parts on a still of the camera. Boxes are centre + size, fractions of the image. */
 export interface Diagram {
