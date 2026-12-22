@@ -55,6 +55,8 @@ product's own reviewed procedures.
 | Trained defect detector | `run_defect_detector` tool, `agent/repairmind/expert/detector.py` | Anomalib PatchCore (or the original ResNet-50 + autoencoder weights). Each product has two thresholds from its own validation set: good, defective, and an "uncertain" band in between that means "get a better view". The heatmap is shown on a frozen frame. |
 | Training script | `agent/scripts/train_detector.py` | Trains PatchCore on your own photos of good units, picks both thresholds at 99% coverage, and refuses to write a config if good and defective don't separate. |
 | 3D step viewer | `web/src/Viewer3D.tsx`, `GET /api/products/{id}` | Shows each procedure step on a 3D model: highlighted parts, exploded moves, hidden parts, replay. Uses a GLB from real CAD if `model_url` is set; otherwise simple shapes with an "Illustrative model" badge. |
+| Chats and projects | `web/src/workspace/Sidebar.tsx`, `chats.ts` | One menu: New chat, Projects (for building, repairing or manufacturing checks, each holding its own chats) and Recents. A repair project opens on the hologram of its device, and keeps the steps from the live call. Kept in this browser. |
+| 3D steps for every job | `web/src/hologram/`, `web/src/workspace/steps3d.ts`, `POST /api/hologram` | Repairs: once the device is known, a hologram of it opens beside the camera, and the part in the current step glows and moves the way it should go. It starts from a general shape and swaps in one modelled for the device when an AI key is set; it only acts out steps the gates have already given. Builds: every step plays on your own project, with the wiring one wire at a time. |
 
 `agent/products/example-desk-fan` is a made-up example to copy. It is not a real product and its procedure
 is not reviewed. Detector extras: `uv pip install -e ".[detector]"` (torch, torchvision, anomalib).
@@ -219,7 +221,8 @@ Each run is saved in `agent/evals/results/` and compared with the previous one, 
 ## Three screens: intro, start page, assistant
 
 The app has three screens. The **intro** and the scrolling **start page** are unchanged. Everything after them happens
-on one **assistant** screen (`#assistant`, `web/src/workspace/`), laid out like a workbench: navigation and your
+on one **assistant** screen (`web/src/workspace/`), which opens on a home window straight after the intro (the scrolling
+start page is now "How it works", `#tour`), laid out like a workbench: navigation and your
 projects on the left, a top bar (project picker, whether the AI is online, the time, your profile), **the product in
 3D in the middle**, the live camera and the current build step under it, and the assistant on the right (its orb,
 the conversation, a waveform, mute, a big "Tap to speak" and stop). Nothing is a separate page any more: the live

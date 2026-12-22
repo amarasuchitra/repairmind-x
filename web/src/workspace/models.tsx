@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBox } from "@react-three/drei";
 import type { Tri } from "../sim/shell.ts";
 import type { Piece } from "./explode.ts";
+import { HoloMaterial, HOLO } from "../hologram/look.tsx";
 
 /**
  * Lifelike stand-ins for the real parts, at their real size in millimetres: the board colours, chips, header pins,
@@ -13,7 +14,9 @@ import type { Piece } from "./explode.ts";
 
 export type Look = "real" | "holo";
 
-const HOLO = "#46e2ff";
+/** How strongly a hologram piece glows: 1 is normal, less fades it back, more brings it forward. */
+export const HoloLevel = createContext(1);
+
 const GOLD = { color: "#d8b24a", metalness: 1, roughness: 0.25 } as const;
 const STEEL = { color: "#c9d1db", metalness: 1, roughness: 0.22 } as const;
 const BLACK_PLASTIC = { color: "#15171b", metalness: 0, roughness: 0.55 } as const;
@@ -21,8 +24,10 @@ const BLACK_PLASTIC = { color: "#15171b", metalness: 0, roughness: 0.55 } as con
 function Mat({ look, color, metalness = 0, roughness = 0.5, glow, opacity = 1 }: {
   look: Look; color: string; metalness?: number; roughness?: number; glow?: string; opacity?: number;
 }) {
+  const level = useContext(HoloLevel);
   if (look === "holo") {
-    return <meshBasicMaterial color={glow ?? HOLO} transparent opacity={glow ? 0.95 : 0.28} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />;
+    // metal and light sources shine a little more than boards and plastic, so parts still read apart
+    return <HoloMaterial color={glow ?? HOLO} power={(glow ? 0.9 : 0.5 + metalness * 0.35) * level} fill={glow ? 0.7 : 0.2} scale={90} />;
   }
   if (glow) return <meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={2.2} toneMapped={false} />;
   return <meshPhysicalMaterial color={color} metalness={metalness} roughness={roughness} clearcoat={metalness ? 0 : 0.25} clearcoatRoughness={0.4} transparent={opacity < 1} opacity={opacity} />;
@@ -256,11 +261,12 @@ export function ShellHalf({ tris, look, top }: { tris: Tri[]; look: Look; top: b
     return g;
   }, [tris]);
   useEffect(() => () => geo.dispose(), [geo]);
+  const level = useContext(HoloLevel);
   if (look === "holo") {
     return (
       <group>
-        <mesh geometry={geo}><meshBasicMaterial color={HOLO} transparent opacity={top ? 0.08 : 0.14} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} depthWrite={false} /></mesh>
-        <lineSegments><edgesGeometry args={[geo, 25]} /><lineBasicMaterial color={HOLO} transparent opacity={0.9} /></lineSegments>
+        <mesh geometry={geo}><HoloMaterial power={(top ? 0.42 : 0.5) * level} fill={0.07} scale={90} /></mesh>
+        <lineSegments><edgesGeometry args={[geo, 25]} /><lineBasicMaterial color={HOLO} transparent opacity={Math.min(1, 0.32 * level)} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} /></lineSegments>
       </group>
     );
   }

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -24,12 +24,14 @@ import {
   TOPIC_ASK,
   TOPIC_DIAGRAM,
   TOPIC_NOTES,
+  TOPIC_HOLO,
   TOPIC_PARTS,
   type PartSearch,
   TOPIC_MARKER,
   TOPIC_STATE,
 } from "./types";
 
+import { useHologram } from "./hologram/useHologram.tsx";
 import { ARLayer } from "./ar/ARLayer";
 import { CircleAsk, type CircleAskPayload } from "./ask/CircleAsk";
 import { installWake, listenForWake, wakeAvailability } from "./ask/wakeWord";
@@ -38,17 +40,16 @@ import { CallHud } from "./hud/CallHud";
 import { useI18n } from "./i18n";
 import type { OrbState } from "./hud/VoiceOrb";
 
-// three.js is large, so the 3D viewer loads only when an expert procedure step arrives.
-const Viewer3D = lazy(() => import("./Viewer3D").then((m) => ({ default: m.Viewer3D })));
-
 interface Props {
   serverUrl: string;
   token: string;
   room: string;
   onEnd: (finished: boolean) => void;
+  /** each new state of the repair, so it can be kept with the chat */
+  onView?: (view: SessionView) => void;
 }
 
-export function Call({ serverUrl, token, room, onEnd }: Props) {
+export function Call({ serverUrl, token, room, onEnd, onView }: Props) {
   return (
     <LiveKitRoom
       serverUrl={serverUrl}
@@ -59,7 +60,7 @@ export function Call({ serverUrl, token, room, onEnd }: Props) {
       onDisconnected={() => onEnd(false)}
       className="call"
     >
-      <CallView room={room} onEnd={onEnd} />
+      <CallView room={room} onEnd={onEnd} onView={onView} />
       <RoomAudioRenderer />
     </LiveKitRoom>
   );
@@ -76,7 +77,7 @@ function lastJson<T>(streams: { text: string }[]): T | null {
   return null;
 }
 
-function CallView({ room, onEnd }: { room: string; onEnd: (finished: boolean) => void }) {
+function CallView({ room, onEnd, onView }: Pick<Props, "room" | "onEnd" | "onView">) {
   const { t } = useI18n();
   const connection = useConnectionState();
   const { state: agentState, agent, audioTrack } = useVoiceAssistant();
@@ -94,12 +95,16 @@ function CallView({ room, onEnd }: { room: string; onEnd: (finished: boolean) =>
   const [closedDiagrams, setClosedDiagrams] = useState(0);
   const { textStreams: notesStreams } = useTextStream(TOPIC_NOTES);
   const { textStreams: partsStreams } = useTextStream(TOPIC_PARTS);
+  const { textStreams: holoStreams } = useTextStream(TOPIC_HOLO);
   const parts = useMemo(() => lastJson<{ parts: PartSearch[] }>(partsStreams)?.parts ?? [], [partsStreams]);
   const notes = useMemo(() => lastJson<{ notes: { at: string; text: string }[] }>(notesStreams)?.notes ?? [], [notesStreams]);
   const step3d = useMemo(() => lastJson<Step3D>(step3dStreams), [step3dStreams]);
   const view = useMemo(() => lastJson<SessionView>(stateStreams), [stateStreams]);
   const marker = useMemo(() => lastJson<Marker>(markerStreams), [markerStreams]);
   const alert = useMemo(() => lastJson<Alert>(alertStreams), [alertStreams]);
+
+  useEffect(() => { if (view) onView?.(view); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hologram = useHologram(view, step3d, true, holoStreams.length);
 
   const transcripts = useTranscriptions();
   const captions = transcripts.slice(-3).map((t) => ({
@@ -326,13 +331,7 @@ function CallView({ room, onEnd }: { room: string; onEnd: (finished: boolean) =>
           onShowStill={() => activeMarker && freeze(activeMarker)}
         />
       }
-      side={
-        step3d && (
-          <Suspense fallback={<div className="viewer3d-msg">{t("call.loading3d")}</div>}>
-            <Viewer3D step={step3d} />
-          </Suspense>
-        )
-      }
+      hologram={hologram}
       tools={<ManualUpload room={room} />}
       actions={{
         circling,

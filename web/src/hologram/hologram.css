@@ -1,0 +1,60 @@
+.holo { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; color: #e6f1ff;
+  background: radial-gradient(70% 60% at 50% 45%, rgba(47, 125, 255, 0.2), rgba(4, 9, 20, 0) 75%), #040a17; }
+.holo-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 12px 6px; }
+.holo-head > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.holo-head b { font-size: 0.95rem; line-height: 1.3; }
+.holo-k, .holo-n { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #46e2ff; }
+.holo-tools, .holo-nav { display: flex; gap: 6px; flex: 0 0 auto; }
+.holo button { padding: 7px 12px; border-radius: 9px; border: 1px solid rgba(70, 226, 255, 0.3); background: rgba(8, 16, 34, 0.8); color: #d3e2f7; font-family: inherit; font-size: 0.8rem; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.holo button:hover:not(:disabled), .holo button.on { border-color: #46e2ff; color: #46e2ff; }
+.holo button:disabled { opacity: 0.4; cursor: default; }
+.holo button.go { background: #46e2ff; border-color: #46e2ff; color: #04101c; }
+.holo button.go:hover:not(:disabled) { color: #04101c; }
+.holo-view { position: relative; flex: 1 1 0; min-height: 120px; overflow: hidden; }
+.holo-view canvas { position: absolute; inset: 0; touch-action: none; }
+.holo-note { position: absolute; left: 12px; bottom: 6px; right: 12px; font-size: 0.72rem; line-height: 1.35; color: #93a6c4; pointer-events: none; }
+.holo-tag { display: block; white-space: nowrap; padding: 3px 8px; border-radius: 7px; font-size: 0.72rem; font-weight: 600; color: #d8ecff; background: rgba(6, 14, 30, 0.8); border: 1px solid rgba(70, 226, 255, 0.4); transform: translateY(-22px); }
+.holo-tag.l, .holo-tag.r { position: relative; padding: 1px 0; border: 0; border-radius: 0; border-bottom: 1px solid rgba(110, 215, 255, 0.55); background: none; font-size: 0.68rem; letter-spacing: 0.03em; color: #bfeaff; text-shadow: 0 0 5px #030914, 0 0 5px #030914, 0 0 3px #030914; }
+.holo-tag.l { transform: translate(calc(-50% - 30px), -14px); }
+.holo-tag.r { transform: translate(calc(50% + 30px), -14px); }
+.holo-tag.l::after, .holo-tag.r::after { content: ""; position: absolute; bottom: -1px; width: 32px; height: 1px; background: linear-gradient(90deg, rgba(110, 215, 255, 0.55), rgba(110, 215, 255, 0.1)); }
+.holo-tag.l::after { left: 100%; transform-origin: left; transform: rotate(18deg); }
+.holo-tag.r::after { right: 100%; transform-origin: right; transform: rotate(-18deg); }
+.holo-tag.now { color: #201400; background: #ffd27a; border-color: #ffd27a; }
+.holo-step { padding: 10px 12px 12px; border-top: 1px solid rgba(70, 226, 255, 0.2); display: flex; flex-direction: column; gap: 6px; }
+.holo-step p { margin: 0; font-size: 0.94rem; line-height: 1.4; max-height: 5.6em; overflow-y: auto; }
+.holo-nav { justify-content: space-between; margin-top: 2px; }
+
+/* in the call: the hologram beside the live picture on a wide screen, under it on a narrow one */
+.stage-main { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; }
+.stage:has(.stage-holo) { container-type: inline-size; }
+.stage-main > .camera { flex: 1 1 0; }
+.stage-holo { flex: 0 1 44%; min-width: 0; min-height: 0; border-left: 1px solid rgba(70, 226, 255, 0.3); display: flex; flex-direction: column; overflow: auto; }
+.stage-holo > * { flex: 1 1 auto; min-height: 0; }
+@container (max-width: 640px) {
+  .stage-main { flex-direction: column; }
+  .stage-holo { flex: 1.7 1 0; border-left: 0; border-top: 1px solid rgba(70, 226, 255, 0.3); }
+  /* little room: the step's words are already on the card under the picture */
+  .stage-holo .holo { position: relative; }
+  .stage-holo .holo-head { position: absolute; inset: 0 0 auto; z-index: 25; padding: 6px 8px; pointer-events: none; }
+  .stage-holo .holo-head button { pointer-events: auto; }
+  .stage-holo .holo-head b { display: none; }
+  .stage-holo .holo-step { flex-direction: row; align-items: center; justify-content: space-between; padding: 5px 8px; }
+  .stage-holo .holo-step:has(.holo-nav) p { display: none; }
+  .stage-holo .holo-step p { font-size: 0.8rem; }
+  .stage-holo .holo-nav { margin: 0; }
+  .stage-holo .holo-view { min-height: 90px; }
+}
+@media (max-width: 760px) { .hud:has(.stage-holo) .panel { max-height: 24dvh; } }
+.dock-tools .tool.fresh { border-color: #ffd27a; color: #ffd27a; }
+
+/* on the repair screen before a call: the safety notice and an example side by side */
+.ws-repair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
+.ws-repair-holo { height: min(560px, 66dvh); min-height: 380px; border: 1px solid rgba(70, 226, 255, 0.3); border-radius: 14px; overflow: hidden; }
+.ws-repair h2 { margin: 0 0 4px; font-size: 1.1rem; }
+.ws-repair .ws-notice { margin: 0 0 10px; gap: 6px; }
+.ws-repair .ws-notice li { padding: 7px 11px; font-size: 0.86rem; line-height: 1.4; }
+.ws-repair-note { margin: 0 0 8px; font-size: 0.88rem; line-height: 1.5; color: #b6c3da; }
+@media (max-width: 1000px) { .ws-repair { grid-template-columns: minmax(0, 1fr); } }
+.holo-pro { justify-content: center; align-items: center; gap: 8px; padding: 20px; text-align: center; }
+.holo-pro p { margin: 0; color: #f5d49a; line-height: 1.5; }
