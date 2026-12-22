@@ -32,6 +32,7 @@ from . import ar, ask, i18n, known_fixes, parts, summary, reviewer, safety, sour
 from .audio_warmup import warm_up_resampler
 from .frames import FrameGrabber
 from .manuals import ManualIndex, manual_path
+from .reminders.voice import tool as reminder_tool
 from .prompts import GREETING, MECHANIC_INSTRUCTIONS
 from .expert import detector as expert_detector
 from .expert import products as expert_products
@@ -61,7 +62,8 @@ TOPIC_PARTS = "rmx.parts"  # agent -> app: shopping searches for parts
 class Mechanic(Agent):
     def __init__(self, ctx: JobContext, state: RepairSession, frames: FrameGrabber | None = None,
                  language: str = "auto", ui_language: str = "") -> None:
-        super().__init__(instructions=MECHANIC_INSTRUCTIONS + "\n\n" + i18n.call_rules(language, ui_language))
+        super().__init__(instructions=MECHANIC_INSTRUCTIONS + "\n\n" + i18n.call_rules(language, ui_language),
+                         tools=[reminder_tool(lambda: state.device)])
         self.ctx = ctx
         self.state = state
         self.frames = frames

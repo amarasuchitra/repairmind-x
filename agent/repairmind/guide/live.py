@@ -16,6 +16,7 @@ from livekit import rtc
 from livekit.agents import Agent, AgentSession, JobContext, RunContext, function_tool, room_io
 
 from .. import i18n
+from ..reminders import store as reminders
 from .agent import SYSTEM, safety_block
 from .schema import Tool
 
@@ -47,6 +48,7 @@ def instructions(state: str, catalog: str, rules: str) -> str:
         rules,
         "CATALOGUE:\n" + catalog.strip() if catalog.strip() else "",
         "STATE (the project right now):\n" + (state.strip() or "(nothing yet: a new project)"),
+        reminders.brief(),
     ]))
 
 
@@ -92,7 +94,7 @@ class GuideVoice(Agent):
 
         Args:
             tool: The tool name, e.g. understand_idea, start_build, check, show, test_on_bench, shape_body,
-                show_step, step_done, open_panel, show_buy_list, export_build_pack, ask_for_photo.
+                show_step, step_done, open_panel, show_buy_list, export_build_pack, reminders, ask_for_photo.
             args_json: Its arguments as a JSON object, e.g. {"view": "wiring"} or {"n": "2"}. {} when none.
             why: A few words the screen shows while it runs, in the person's language.
         """

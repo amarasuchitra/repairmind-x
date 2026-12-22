@@ -11,6 +11,7 @@ from livekit.agents import Agent, JobContext, RunContext, function_tool
 
 from .. import vision
 from ..frames import FrameGrabber
+from ..reminders.voice import tool as reminder_tool
 from . import board
 from .brief import Brief, BuildState
 from .prompt import COACH_INSTRUCTIONS
@@ -33,7 +34,8 @@ def clamp(v: float) -> float:
 class Coach(Agent):
     def __init__(self, ctx: JobContext, frames: FrameGrabber | None, work_dir: Path, rules: str = "") -> None:
         self.rules = rules
-        super().__init__(instructions=self._instructions(BuildState()))
+        super().__init__(instructions=self._instructions(BuildState()),
+                         tools=[reminder_tool(lambda: self.state.brief.name)])
         self.ctx = ctx
         self.frames = frames
         self.state = BuildState()

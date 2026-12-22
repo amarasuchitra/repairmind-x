@@ -32,6 +32,7 @@ Tool = Literal[
     "open_panel",           # panel: repair_call, design_lab, builder, redesign, inspection, library
     "start_repair_call",    # the live video call with the mechanic (camera + voice), for fixing a broken thing
     "search_library",       # q: look things up in the engineering library (cited references)
+    "reminders",            # action and its arguments: the person's tasks and reminders
     "ask_for_photo",        # what: ask the person to take a photo with the camera (opens the camera)
     "check_build_photo",    # check the person's latest photo of their real build against the wiring list
     "show_buy_list",        # the parts list with quantities, prices and where to buy
