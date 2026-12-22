@@ -1,3 +1,5 @@
+import { PartOffers } from "./hud/CallHud";
+import type { PartOffer } from "./types";
 import { useEffect, useState } from "react";
 import { useI18n } from "./i18n";
 
@@ -14,7 +16,7 @@ export interface RepairSummary {
   precautions: { text: string; done: boolean }[];
   steps: { n: number; text: string; status: string; checked: string; source: string }[];
   next_time: string[];
-  parts?: { part: string; number: string; links: { shop: string; url: string }[] }[];
+  parts?: { part: string; number: string; links: { shop: string; url: string }[]; offers?: PartOffer[] }[];
   notes: { at: string; text: string }[];
 }
 
@@ -94,6 +96,7 @@ export function CallSummary({ room, data, onResume, onDone }: Props) {
               {s.parts.map((p, i) => (
                 <div key={i} className="part">
                   <b>{auto(p.part)}</b>{p.number && <span className="dim small"> {p.number}</span>}
+                  <PartOffers offers={p.offers} />
                   <div className="part-links">
                     {p.links.map((l) => <a key={l.shop} href={l.url} target="_blank" rel="noopener noreferrer">{l.shop}</a>)}
                   </div>

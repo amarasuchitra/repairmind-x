@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import "../hologram/hologram.css";
-import type { Alert, Diagram, Marker, PartSearch, SessionView, StepView } from "../types";
+import { money } from "../shop/shop.ts";
+import type { Alert, Diagram, Marker, PartOffer, PartSearch, SessionView, StepView } from "../types";
 import { VoiceOrb, type OrbState } from "./VoiceOrb";
 import { Cart, Cube, Flip, Hand, Lasso, Logo, Mic, MicOff, NextStep, PhoneOff, Wake } from "../ui/Icons";
 import { AnatomyFigure, hasAnatomy } from "../anatomy/Anatomy";
@@ -274,6 +275,16 @@ export function DiagramView({ d, onClose }: { d: Diagram; onClose?: () => void }
   );
 }
 
+/** The best live offers for a part, each opening the shop's own page. */
+export function PartOffers({ offers }: { offers?: PartOffer[] }) {
+  if (!offers?.length) return null;
+  return (
+    <ul className="part-offers">
+      {offers.map((o) => <li key={o.url}><a href={o.url} target="_blank" rel="noopener noreferrer">{o.title}</a><span>{o.shop} <b>{money(o.price, o.currency)}</b></span></li>)}
+    </ul>
+  );
+}
+
 function PartsCard({ parts }: { parts: PartSearch[] }) {
   const { t, auto } = useI18n();
   return (
@@ -282,6 +293,7 @@ function PartsCard({ parts }: { parts: PartSearch[] }) {
       {parts.slice(-3).reverse().map((p) => (
         <div key={p.query} className="part">
           <b>{auto(p.part)}</b>{p.number && <span className="dim small"> {p.number}</span>}
+          <PartOffers offers={p.offers} />
           <div className="part-links">
             {p.links.map((l) => <a key={l.shop} href={l.url} target="_blank" rel="noopener noreferrer">{l.shop}</a>)}
           </div>

@@ -35,6 +35,7 @@ from .manuals import ManualIndex, manual_path
 from .prompts import GREETING, MECHANIC_INSTRUCTIONS
 from .expert import detector as expert_detector
 from .expert import products as expert_products
+from .shop import search as shop_search
 from .session import GateResult, Hypothesis, RepairSession
 
 load_dotenv()
@@ -157,7 +158,7 @@ class Mechanic(Agent):
 
     @function_tool
     async def find_part(self, context: RunContext, part: str, part_number: str = "") -> str:
-        """Show shopping searches for a replacement part on the user's screen. The call carries on meanwhile.
+        """Find a replacement part to buy: live offers from shops and shop searches, shown on the user's screen.
 
         Args:
             part: Plain part name, e.g. "drive belt" or "drain pump".
@@ -168,6 +169,9 @@ class Mechanic(Agent):
             return "Say which part to search for."
         self.state.parts = [p for p in self.state.parts if p.get("query") != found["query"]][-4:] + [found]
         self.state._record("part_search", part=found["part"], query=found["query"])
+        await self.publish(TOPIC_PARTS, {"parts": self.state.parts})
+        found = parts.add_offers(found, await shop_search.find(found["query"]))
+        self.state.parts = [found if p.get("query") == found["query"] else p for p in self.state.parts]
         await self.publish(TOPIC_PARTS, {"parts": self.state.parts})
         await self.changed()
         return parts.for_model(found, self.state.model_confirmed)

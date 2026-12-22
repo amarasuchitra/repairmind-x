@@ -1088,6 +1088,10 @@ html[data-script="other"] body, html[data-script="other"] body * {
 /* ---- Part finder ---- */
 .hud-card.parts .hud-h { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
 .part { margin: 8px 0; }
+.part-offers { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 0.86rem; }
+.part-offers li { display: flex; justify-content: space-between; gap: 10px; }
+.part-offers a { color: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part-offers span { flex: 0 0 auto; }
 .part-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .part-links a { padding: 0.35rem 0.7rem; border-radius: 999px; border: 1px solid var(--glass-line); color: var(--hud);
   text-decoration: none; font-size: 0.82rem; background: rgba(80, 220, 255, 0.06); }
