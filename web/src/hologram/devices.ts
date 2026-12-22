@@ -5,14 +5,14 @@
  */
 import type { HoloModel, HoloPart, Shape, Vec } from "./scene.ts";
 
-const P = (name: string, label: string, shape: Shape, size: number[], position: Vec, out: Vec, aliases: string[] = [], rotation: Vec = [0, 0, 0]): HoloPart =>
-  ({ name, label, shape, size, position, rotation, out, aliases });
+const P = (name: string, label: string, shape: Shape, size: number[], position: Vec, out: Vec, aliases: string[] = [], rotation: Vec = [0, 0, 0], more: Pick<HoloPart, "look" | "copies"> = {}): HoloPart =>
+  ({ name, label, shape, size, position, rotation, out, aliases, ...more });
 const FLAT: Vec = [Math.PI / 2, 0, 0];
 const SIDE: Vec = [0, 0, Math.PI / 2];
 
 const turntable = [
   P("plinth", "Plinth", "box", [2.4, 0.28, 1.8], [0, 0.14, 0], [0, -0.6, 0], ["base", "body", "case"]),
-  P("motor", "Motor", "cylinder", [0.34, 0.34, 0.24], [-0.85, 0.34, -0.5], [-0.7, 0.4, 0]),
+  P("motor", "Motor", "cylinder", [0.3, 0.3, 0.24], [-0.85, 0.34, -0.5], [-0.7, 0.4, 0]),
   P("motor_pulley", "Motor pulley", "cylinder", [0.12, 0.12, 0.14], [-0.85, 0.52, -0.5], [0, 0.6, 0], ["pulley"]),
   P("bearing", "Spindle bearing", "cylinder", [0.12, 0.12, 0.3], [-0.2, 0.4, 0], [0, 0.5, 0], ["spindle", "centre pin"]),
   P("sub_platter", "Sub-platter", "cylinder", [0.8, 0.8, 0.08], [-0.2, 0.42, 0], [0, 0.45, 0], ["inner platter", "subplatter"]),
@@ -32,7 +32,7 @@ const fan = [
   P("blade", "Blade", "cylinder", [1.15, 1.15, 0.05], [0, 1.4, 0.24], [0, 0, 1.0], ["blades", "impeller"], FLAT),
   P("blade_cap", "Blade cap", "cylinder", [0.14, 0.14, 0.12], [0, 1.4, 0.34], [0, 0, 1.5], ["cap", "spinner nut", "centre nut"], FLAT),
   P("front_guard", "Front guard", "torus", [1.42, 0.03], [0, 1.4, 0.44], [0, 0, 1.9], ["front grille", "grille", "guard", "cage"]),
-  P("guard_clips", "Guard clips", "box", [0.14, 0.1, 0.14], [0, 0.68, 0.3], [0, -0.3, 0.6], ["clip", "guard screw"]),
+  P("guard_clips", "Guard clips", "box", [0.14, 0.1, 0.14], [0, 0.68, 0.3], [0, -0.3, 0.6], ["clip", "guard screw"], [0, 0, 0], { copies: [[0, 0, 0], [0, 1.42, 0], [0.71, 0.71, 0], [-0.71, 0.71, 0]] }),
   P("capacitor", "Capacitor", "box", [0.18, 0.12, 0.1], [0.3, 1.25, -0.3], [0.7, 0, 0], ["start capacitor", "run capacitor"]),
   P("power_plug", "Power cable", "box", [0.16, 0.12, 0.3], [0, 0.08, -0.75], [0, 0, -0.7], ["plug", "power cord", "mains lead", "wall"]),
 ];
@@ -47,7 +47,7 @@ const laptop = [
   P("storage", "Drive", "box", [0.55, 0.04, 0.2], [-0.75, 0.12, 0.15], [-0.8, -0.3, 0], ["ssd", "hard drive", "hard disk", "storage"]),
   P("battery", "Battery", "box", [1.7, 0.08, 0.5], [0, 0.12, 0.45], [0, -0.55, 0.5], ["battery pack"]),
   P("bottom_cover", "Bottom cover", "box", [2.2, 0.05, 1.5], [0, 0.04, 0], [0, -0.9, 0], ["back cover", "base cover", "lower case", "bottom case", "bottom panel"]),
-  P("screws", "Screws", "cylinder", [0.08, 0.08, 0.1], [0.95, -0.02, 0.6], [0.2, -1.1, 0.2], ["screw"]),
+  P("screws", "Screws", "cylinder", [0.09, 0.09, 0.16], [0, 0.02, 0], [0, -1.25, 0], ["screw"], [Math.PI, 0, 0], { copies: [[1, 0, 0.66], [-1, 0, 0.66], [1, 0, -0.66], [-1, 0, -0.66], [0, 0, 0.66], [0, 0, -0.66]] }),
   P("power_plug", "Charger", "box", [0.2, 0.08, 0.14], [-1.25, 0.14, -0.4], [-0.7, 0, 0], ["power adapter", "charger cable", "plug", "power cable", "wall"]),
 ];
 const phone = [
@@ -59,20 +59,20 @@ const phone = [
   P("charge_port", "Charging port", "box", [0.26, 0.1, 0.06], [0, 0.08, -0.04], [0, -0.6, -0.3], ["usb port", "charge port", "port", "connector", "dock connector"]),
   P("speaker", "Speaker", "box", [0.3, 0.12, 0.06], [0.3, 0.2, -0.05], [0.6, -0.2, -0.4], ["loudspeaker"]),
   P("screen", "Screen", "box", [1.0, 2.0, 0.04], [0, 1.05, 0.05], [0, 0, 1.2], ["display", "glass", "front glass"]),
-  P("screws", "Screws", "cylinder", [0.05, 0.05, 0.08], [0.2, 0.02, 0], [0.2, -0.5, 0], ["screw"]),
+  P("screws", "Screws", "cylinder", [0.05, 0.05, 0.12], [0, 0.04, 0], [0, -0.45, 0], ["screw"], [Math.PI, 0, 0], { copies: [[-0.2, 0, 0], [0.2, 0, 0]] }),
 ];
 const board = [
   P("board", "Circuit board", "box", [2.2, 0.06, 1.5], [0, 0.3, 0], [0, 0, 0], ["pcb", "main board", "motherboard"]),
   P("chip", "Main chip", "box", [0.5, 0.08, 0.5], [0, 0.37, 0], [0, 0.8, 0], ["ic", "processor", "microcontroller"]),
   P("capacitor", "Capacitor", "cylinder", [0.2, 0.2, 0.36], [0.75, 0.5, -0.4], [0, 0.8, 0], ["cap", "electrolytic"]),
-  P("resistor", "Resistor", "box", [0.2, 0.05, 0.1], [0.5, 0.36, 0.35], [0, 0.6, 0.2]),
+  P("resistor", "Resistor", "cylinder", [0.07, 0.07, 0.2], [0.5, 0.38, 0.35], [0, 0.6, 0.2], [], SIDE),
   P("fuse", "Fuse", "cylinder", [0.1, 0.1, 0.34], [0.85, 0.4, 0.2], [0.4, 0.6, 0], [], SIDE),
   P("regulator", "Voltage regulator", "box", [0.24, 0.1, 0.24], [-0.7, 0.38, -0.4], [-0.2, 0.7, 0], ["regulator", "transistor"]),
   P("connector", "Connector", "box", [0.34, 0.2, 0.3], [-1.0, 0.42, 0.3], [-0.7, 0.2, 0], ["usb port", "power jack", "socket", "header"]),
   P("power_plug", "Power cable", "box", [0.3, 0.12, 0.16], [-1.4, 0.42, 0.3], [-0.7, 0, 0], ["plug", "power lead", "wall", "battery"]),
 ];
 const washer = [
-  P("cabinet", "Cabinet", "box", [1.6, 2.1, 1.4], [0, 1.05, 0], [0, 0, 0], ["body", "case"]),
+  P("cabinet", "Cabinet", "box", [1.6, 2.1, 1.4], [0, 1.05, 0], [0, 0, 0], ["body", "case"], [0, 0, 0], { look: "panel" }),
   P("top_panel", "Top panel", "box", [1.64, 0.07, 1.44], [0, 2.14, 0], [0, 0.7, 0], ["lid", "top cover"]),
   P("control_panel", "Control panel", "box", [1.4, 0.26, 0.08], [0, 1.88, 0.73], [0, 0.3, 0.7], ["controls", "display"]),
   P("door", "Door", "torus", [0.95, 0.06], [0, 1.05, 0.74], [0, 0, 0.9], ["door glass"]),
@@ -94,7 +94,7 @@ const generic = [
   P("fuse", "Fuse", "cylinder", [0.07, 0.07, 0.24], [-0.6, 0.42, 0.15], [-0.7, 0, 0.3], [], SIDE),
   P("battery", "Battery", "box", [0.6, 0.24, 0.2], [-0.35, 0.28, -0.2], [0, -0.6, -0.3], ["batteries", "cell"]),
   P("back_cover", "Back cover", "box", [1.8, 1.2, 0.08], [0, 0.7, -0.42], [0, 0, -0.9], ["rear cover", "back panel", "rear panel"]),
-  P("screws", "Screws", "cylinder", [0.08, 0.08, 0.14], [0.75, 0.2, -0.5], [0.2, 0, -1.2], ["screw"], FLAT),
+  P("screws", "Screws", "cylinder", [0.09, 0.09, 0.18], [0, 0.7, -0.48], [0, 0, -1.25], ["screw"], [-Math.PI / 2, 0, 0], { copies: [[-0.8, 0, -0.5], [0.8, 0, -0.5], [-0.8, 0, 0.5], [0.8, 0, 0.5]] }),
   P("power_plug", "Power cable", "box", [0.16, 0.12, 0.3], [0, 0.2, -0.62], [0, -0.2, -1.3], ["plug", "power cord", "mains lead", "wall", "power supply", "charger"]),
 ];
 

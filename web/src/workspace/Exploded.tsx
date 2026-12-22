@@ -8,6 +8,7 @@ import type { Report } from "../build/engine.ts";
 import { buildShell, halfMesh, type ShellSpec } from "../sim/shell.ts";
 import { at, explode, shapeLabel, type Piece } from "./explode.ts";
 import { HoloLevel, PartModel, ShellHalf, type Look } from "./models.tsx";
+import { Glow, Projector } from "../hologram/look.tsx";
 import { GLOW, buildStage, move, type BuildMove, type BuildStage } from "./steps3d.ts";
 
 const ACCENT = "#46e2ff";
@@ -105,7 +106,7 @@ export function Exploded({ project, body, sample, onAsk, report, step, onStep }:
   return (
     <div className="xv">
       <div className="xv-canvas" ref={box}>
-      <Canvas key={`${resetN}:${view.w}x${view.h}`} camera={{ position: cam.pos, fov: 36, near: 1, far: cam.d * 10 }} dpr={[1, 2]} gl={{ alpha: true, antialias: true }}>
+      <Canvas key={`${resetN}:${view.w}x${view.h}`} camera={{ position: cam.pos, fov: 36, near: 1, far: cam.d * 10 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }}>
         {look === "real" ? (
           <>
             <ambientLight intensity={0.25} />
@@ -142,9 +143,10 @@ export function Exploded({ project, body, sample, onAsk, report, step, onStep }:
           {stage && stage.wires.map((w, i) => <WireRun key={i} pieces={layout.pieces} w={w} reduced={reduced} />)}
           {stage?.usb && <UsbCable pieces={layout.pieces} board={stage.usb} radius={layout.radius} text={t("xv.usb")} />}
           {!open && look === "real" && <pointLight position={[0, 0, 0]} color="#ffc977" intensity={3} distance={layout.radius * 3} decay={1} />}
-          <BaseRing radius={layout.radius} z={ringZ} />
+          {look === "real" && <BaseRing radius={layout.radius} z={ringZ} />}
         </group>
         {look === "real" && <ContactShadows position={[0, ringZ - mid + 0.5, 0]} scale={layout.radius * 3.2} blur={2.4} far={s} opacity={0.55} resolution={512} color="#000814" />}
+        {look === "holo" && <><Projector radius={layout.radius} y={ringZ - mid} height={layout.radius * 1.7} /><Glow /></>}
         <Focus on={stage ? focus : null} home={cam.pos} step={`${at.step}:${at.wire}:${guided}`} instant={reduced} />
         <OrbitControls makeDefault enablePan={false} autoRotate={spin} autoRotateSpeed={0.8} minDistance={s * 0.5} maxDistance={cam.d * 2.5} target={[0, 0, 0]} />
       </Canvas>

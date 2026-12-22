@@ -19,6 +19,10 @@ export interface HoloPart {
   out: Vec;
   /** other words people use for it */
   aliases: string[];
+  /** what it looks like, when its name doesn't say (see detail.ts) */
+  look?: string;
+  /** several of the same, like four screws: where each sits from the part's position, in the part's own frame */
+  copies?: Vec[];
 }
 
 export interface HoloModel {
@@ -137,6 +141,6 @@ export function cleanModel(x: unknown): HoloModel | null {
   const nums = (a: unknown, min: number) => Array.isArray(a) && a.length >= min && a.every((v) => Number.isFinite(v));
   const parts = m.parts.filter((p) => p && typeof p.name === "string" && ["box", "cylinder", "sphere", "torus"].includes(p.shape)
     && nums(p.size, 1) && p.size.every((v) => v > 0) && nums(p.position, 3) && nums(p.rotation, 3) && nums(p.out, 3))
-    .map((p) => ({ ...p, label: p.label || p.name.replace(/_/g, " "), aliases: Array.isArray(p.aliases) ? p.aliases : [] }));
+    .map((p) => ({ ...p, label: p.label || p.name.replace(/_/g, " "), aliases: Array.isArray(p.aliases) ? p.aliases : [], copies: undefined }));
   return parts.length >= 2 ? { name: String(m.name ?? ""), source: "modelled", parts } : null;
 }

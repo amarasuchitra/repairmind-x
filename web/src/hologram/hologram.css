@@ -14,8 +14,12 @@
 .holo-view canvas { position: absolute; inset: 0; touch-action: none; }
 .holo-note { position: absolute; left: 12px; bottom: 6px; right: 12px; font-size: 0.72rem; line-height: 1.35; color: #93a6c4; pointer-events: none; }
 .holo-tag { display: block; white-space: nowrap; padding: 3px 8px; border-radius: 7px; font-size: 0.72rem; font-weight: 600; color: #d8ecff; background: rgba(6, 14, 30, 0.8); border: 1px solid rgba(70, 226, 255, 0.4); transform: translateY(-22px); }
-.holo-tag.l { transform: translateX(-62%); }
-.holo-tag.r { transform: translateX(62%); }
+.holo-tag.l, .holo-tag.r { position: relative; padding: 1px 0; border: 0; border-radius: 0; border-bottom: 1px solid rgba(110, 215, 255, 0.55); background: none; font-size: 0.68rem; letter-spacing: 0.03em; color: #bfeaff; text-shadow: 0 0 5px #030914, 0 0 5px #030914, 0 0 3px #030914; }
+.holo-tag.l { transform: translate(calc(-50% - 30px), -14px); }
+.holo-tag.r { transform: translate(calc(50% + 30px), -14px); }
+.holo-tag.l::after, .holo-tag.r::after { content: ""; position: absolute; bottom: -1px; width: 32px; height: 1px; background: linear-gradient(90deg, rgba(110, 215, 255, 0.55), rgba(110, 215, 255, 0.1)); }
+.holo-tag.l::after { left: 100%; transform-origin: left; transform: rotate(18deg); }
+.holo-tag.r::after { right: 100%; transform-origin: right; transform: rotate(-18deg); }
 .holo-tag.now { color: #201400; background: #ffd27a; border-color: #ffd27a; }
 .holo-step { padding: 10px 12px 12px; border-top: 1px solid rgba(70, 226, 255, 0.2); display: flex; flex-direction: column; gap: 6px; }
 .holo-step p { margin: 0; font-size: 0.94rem; line-height: 1.4; max-height: 5.6em; overflow-y: auto; }

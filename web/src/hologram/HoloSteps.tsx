@@ -5,10 +5,10 @@ import * as THREE from "three";
 import { useI18n } from "../i18n";
 import { generalModel } from "./devices.ts";
 import { cleanModel, readStep, stepScene, travel, type Act, type HoloModel, type HoloPart } from "./scene.ts";
+import { detail } from "./detail.ts";
+import { Glow, HOLO, HoloMaterial, Names, NOW, Projector, Solid } from "./look.tsx";
 import "./hologram.css";
 
-const HOLO = "#46e2ff";
-const NOW = "#ffd27a";
 const LOOP = 3.6; // seconds: move, hold, start again
 
 export interface HoloStep { id: string; text: string; done?: boolean }
@@ -124,18 +124,17 @@ export function HoloSteps({ device, title, steps, of, at, sample, ask = false, p
         </div>
       </div>
       <div className="holo-view">
-        <Canvas dpr={[1, 1.75]} camera={{ fov: 38, near: 0.05, far: 100, position: [3, 3, 5] }} gl={{ alpha: true, antialias: true }}>
+        <Canvas dpr={[1, 1.5]} camera={{ fov: 38, near: 0.05, far: 100, position: [3, 3, 5] }} gl={{ antialias: true }}>
           <Frame target={frame.c} distance={frame.d} />
-          {model.parts.map((p, i) => (
-            <Part key={p.name} side={i % 2 ? "r" : "l"} part={p} label={auto(p.label)} loop={`${cur}:${replay}`} pulled={pulled} reduced={reduced}
+          {model.parts.map((p) => (
+            <Part key={p.name} side={p.position[0] + p.out[0] - 0.62 * (p.position[2] + p.out[2]) >= frame.c[0] - 0.62 * frame.c[2] ? "r" : "l"} part={p} label={auto(p.label)} loop={`${cur}:${replay}`} pulled={pulled} reduced={reduced}
               act={pulled ? null : scene.acts.find((a) => a.name === p.name)?.act ?? null}
               near={!pulled && scene.near.includes(p.name)} gone={!pulled && scene.gone.includes(p.name)}
               quiet={!pulled && scene.acts.length > 0} />
           ))}
-          <group position={[frame.c[0], frame.floor - 0.12, frame.c[2]]} rotation={[-Math.PI / 2, 0, 0]}>
-            <mesh><ringGeometry args={[1.5, 1.56, 96]} /><meshBasicMaterial color={HOLO} transparent opacity={0.8} side={THREE.DoubleSide} toneMapped={false} /></mesh>
-            <mesh><ringGeometry args={[1.1, 1.9, 96]} /><meshBasicMaterial color={HOLO} transparent opacity={0.08} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} depthWrite={false} /></mesh>
-          </group>
+          <group position={[frame.c[0], 0, frame.c[2]]}><Projector radius={1.45} y={frame.floor - 0.1} height={2.6} /></group>
+          <Glow />
+          <Names />
           <OrbitControls makeDefault enablePan={false} minDistance={1} maxDistance={20} />
         </Canvas>
         <span className="holo-note">{model.source === "general" ? t("holo.general") : t("holo.modelled")}</span>
@@ -174,29 +173,19 @@ function Frame({ target, distance }: { target: [number, number, number]; distanc
   return null;
 }
 
-function geometryFor(p: HoloPart): THREE.BufferGeometry {
-  const [a = 1, b = a, c = a] = p.size;
-  switch (p.shape) {
-    case "cylinder": return new THREE.CylinderGeometry(a / 2, b / 2, c, 40);
-    case "sphere": return new THREE.SphereGeometry(a / 2, 24, 14);
-    case "torus": return new THREE.TorusGeometry(a / 2, p.size[1] ?? a * 0.05, 10, 56);
-    default: return new THREE.BoxGeometry(a, b, c);
-  }
-}
-
 function Part({ part, side, label, act, near, gone, quiet, pulled, loop, reduced }: {
-  part: HoloPart; /** pulled apart, the names go left and right in turn so they stay readable */ side: "l" | "r"; label: string; act: Act | null; near: boolean; gone: boolean; quiet: boolean; pulled: boolean; loop: string; reduced: boolean;
+  part: HoloPart; /** pulled apart, the names stand off to the part's own side, on a short line */ side: "l" | "r"; label: string; act: Act | null; near: boolean; gone: boolean; quiet: boolean; pulled: boolean; loop: string; reduced: boolean;
 }) {
   const g = useRef<THREE.Group>(null);
-  const fill = useRef<THREE.MeshBasicMaterial>(null);
+  const fill = useRef<THREE.ShaderMaterial>(null);
   const start = useRef(-1);
   const pull = useRef(0);
-  const geo = useMemo(() => geometryFor(part), [part]);
-  const edges = useMemo(() => new THREE.EdgesGeometry(geo, 24), [geo]);
+  const geo = useMemo(() => detail(part), [part]);
+  const edges = useMemo(() => new THREE.EdgesGeometry(geo, 38), [geo]);
   useEffect(() => () => { geo.dispose(); edges.dispose(); }, [geo, edges]);
   useEffect(() => { start.current = -1; }, [loop, act]);
   const color = act ? NOW : HOLO;
-  const strength = act ? 0.5 : near ? 0.34 : gone ? 0.05 : quiet ? 0.07 : 0.2;
+  const power = act ? 1.15 : near ? 0.7 : gone ? 0.13 : quiet ? 0.3 : 0.62;
 
   useFrame(({ clock }, dt) => {
     if (!g.current) return;
@@ -212,14 +201,15 @@ function Part({ part, side, label, act, near, gone, quiet, pulled, loop, reduced
     g.current.rotation.set(...part.rotation);
     if (act === "turn" && !reduced) g.current.rotateY(-(s / LOOP) * Math.PI * 2);
     if (act === "clean" && !reduced) g.current.position.x += Math.sin(s * 7) * 0.05;
-    if (fill.current) fill.current.opacity = strength * (act || near ? 0.8 + 0.2 * Math.sin(clock.elapsedTime * 4) : 1);
+    if (fill.current) fill.current.uniforms.uPower.value = power * (act && !reduced ? 0.88 + 0.12 * Math.sin(clock.elapsedTime * 3) : 1);
   });
 
   return (
     <>
       <group ref={g} position={part.position} rotation={part.rotation}>
-        <mesh geometry={geo}><meshBasicMaterial ref={fill} color={color} transparent opacity={strength} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} /></mesh>
-        <lineSegments geometry={edges}><lineBasicMaterial color={color} transparent opacity={act ? 1 : near ? 0.85 : gone ? 0.18 : quiet ? 0.28 : 0.7} toneMapped={false} /></lineSegments>
+        {(act || near || (pulled && part.out.some((x) => x))) && <mesh geometry={geo} renderOrder={-1}><Solid /></mesh>}
+        <mesh geometry={geo}><HoloMaterial matRef={fill} color={color} power={power} fill={act ? 0.4 : 0.22} /></mesh>
+        <lineSegments geometry={edges}><lineBasicMaterial color={color} transparent opacity={act ? 0.6 : near ? 0.4 : gone ? 0.06 : quiet ? 0.12 : 0.26} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} /></lineSegments>
         {(act || near || pulled) && (
           <Html center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
             <span className={`holo-tag${act ? " now" : pulled ? ` ${side}` : ""}`}>{label}</span>
