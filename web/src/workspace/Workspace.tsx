@@ -10,6 +10,8 @@ import { MicButton, recognitionCtor, uploadFiles, type AttachmentInfo, type Reco
 import { firmware } from "../build/firmware.ts";
 import { Call } from "../Call";
 import { CallSummary } from "../CallSummary";
+import { TeachVoice } from "../voice/TeachVoice.tsx";
+import { voiceId } from "../voice/voiceLock.ts";
 import { Logo, Mic, MicOff, Shield } from "../ui/Icons";
 import { SAMPLE, SAMPLE_BODY } from "./explode.ts";
 import { canSaveFolder, projectFiles, saveToFolder, slug, zip, type FolderFile } from "./folder.ts";
@@ -236,6 +238,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     claim();
     return () => { document.removeEventListener("visibilitychange", onVis); window.removeEventListener("focus", claim); ch.close(); };
   }, []);
+  const [teaching, setTeaching] = useState(false); // recording the person's voice: the live voice lets go of the mic
   const [check, setCheck] = useState<PhotoCheck | null>(null);
   const [call, setCall] = useState<{ serverUrl: string; token: string; room: string } | null>(null);
   const [callBusy, setCallBusy] = useState(false);
@@ -250,6 +253,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   const folderIn = useRef<HTMLInputElement>(null);
   const handsRef = useRef(false);
   handsRef.current = hands;
+  const teachingRef = useRef(false);
   const [, render] = useReducer((x: number) => x + 1, 0);
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
@@ -504,7 +508,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     try {
       const res = await fetch("/api/token", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accepted_notice: true, room: room ?? null, language: choice, ui_language: lang }),
+        body: JSON.stringify({ accepted_notice: true, room: room ?? null, language: choice, ui_language: lang, voice: voiceId() }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : res.status >= 500 ? t("common.serverDown") : t("common.error", { n: res.status }));
@@ -526,7 +530,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     try {
       const res = await fetch("/api/token", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accepted_notice: true, mode: "build", language: choice, ui_language: lang }),
+        body: JSON.stringify({ accepted_notice: true, mode: "build", language: choice, ui_language: lang, voice: voiceId() }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : res.status >= 500 ? t("common.serverDown") : t("common.error", { n: res.status }));
@@ -760,7 +764,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   const [heard, setHeard] = useState("");
   const canListen = recognitionCtor() !== null;
   useEffect(() => {
-    if (!hands || !liveFail || busy || speaking || camera || !canListen) return;
+    if (!hands || !liveFail || busy || speaking || camera || teaching || !canListen) return;
     const Ctor = recognitionCtor()!;
     const r = new Ctor();
     r.continuous = false;
@@ -794,20 +798,20 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     setMicBlocked(false);
     try { r.start(); } catch { /* already running */ }
     return () => { window.clearTimeout(restart); r.onend = null; try { r.stop(); } catch { /* stopped */ } rec.current = null; };
-  }, [hands, liveFail, busy, speaking, camera, speech, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hands, liveFail, busy, speaking, camera, teaching, speech, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // listening means a live voice conversation: get it a room when listening starts, drop it when it stops
   useEffect(() => {
-    if (!hands) { setLive(null); liveSend.current = null; return; }
+    if (!hands || teaching) { setLive(null); liveSend.current = null; return; }
     if (liveTok || liveFail || ready === false) { if (ready === false) setLiveFail(true); return; }
     let gone = false;
     fetch("/api/token", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accepted_notice: true, mode: "guide", language: choice, ui_language: lang }) })
+      body: JSON.stringify({ accepted_notice: true, mode: "guide", language: choice, ui_language: lang, voice: voiceId() }) })
       .then(async (r) => { const b = await r.json().catch(() => ({})); if (!r.ok) throw new Error(String(b.detail ?? r.status)); return b; })
       .then((b) => { if (!gone) setLive({ serverUrl: b.server_url, token: b.participant_token }); })
       .catch(() => { if (!gone) setLiveFail(true); });
     return () => { gone = true; };
-  }, [hands, ready, liveTok, liveFail]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hands, ready, liveTok, liveFail, teaching]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // if the voice never joins (the agent worker isn't running), fall back to the browser's own speech
   useEffect(() => {
@@ -1079,7 +1083,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
                 onLine={(who, text) => { say({ role: who, text, at: Date.now() }); if (who === "user") touchChat(text); }}
                 onState={setLiveState}
                 onReady={(send) => { liveSend.current = send; }}
-                onEnd={() => { setLive(null); liveSend.current = null; if (handsRef.current) setLiveFail(true); }} />
+                onEnd={() => { setLive(null); liveSend.current = null; if (handsRef.current && !teachingRef.current) setLiveFail(true); }} />
             </Suspense>
           )}
           <div className="ws-ai-me">
@@ -1091,6 +1095,10 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
               <p className="ws-voice-state" role="status">{micBlocked ? t("ws.voice.blocked") : hands && !canListen ? t("ws.voice.unsupported") : heard || (busy ? busy : liveTok && hands ? t(`ws.live.${liveState}` as Key) : speaking ? t("ws.voice.speaking") : t("ws.voice.listening"))}</p>
             )}
           </div>
+
+          {ready !== false && (
+            <TeachVoice onBusy={(b) => { teachingRef.current = b; setTeaching(b); if (b) setLiveState("connecting"); }} />
+          )}
 
           <div className="gd-log" aria-live="polite">
             {ready === false && <p className="gd-note" role="note">{t("gd.noModel")} <button className="lab-link" onClick={() => openApp("builder")}>{t("gd.everything")}</button></p>}

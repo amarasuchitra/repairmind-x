@@ -18,7 +18,7 @@ from fastapi.responses import PlainTextResponse
 from livekit import api
 from pydantic import BaseModel
 
-from . import i18n, summary
+from . import i18n, summary, voice_lock
 from .agent import AGENT_NAME, SESSIONS_DIR
 from .expert import products as expert_products
 from .inspection.api import router as inspection_router
@@ -54,6 +54,8 @@ class TokenRequest(BaseModel):
     ui_language: str = ""
     # "build" starts the live build coach, "guide" the assistant's live voice, anything else the repair mechanic.
     mode: str = "repair"
+    # This browser's voice id (see voice_lock.py): the call answers only that voice, if it was taught.
+    voice: str = ""
 
 
 class TokenResponse(BaseModel):
@@ -74,6 +76,7 @@ app.include_router(library_router)
 app.include_router(redesign_router)
 app.include_router(upgrade_router)
 app.include_router(i18n.api_router())
+app.include_router(voice_lock.api_router(SESSIONS_DIR))
 
 
 @app.get("/api/products")
@@ -119,7 +122,8 @@ def token(req: TokenRequest) -> TokenResponse:
             agent_name=AGENT_NAME,
             metadata=json.dumps({"language": i18n.normalize(req.language) or "auto",
                                  "ui_language": i18n.normalize(req.ui_language),
-                                 "mode": req.mode if req.mode in ("build", "guide") else "repair"}),
+                                 "mode": req.mode if req.mode in ("build", "guide") else "repair",
+                                 "voice": req.voice if voice_lock.ID_RE.match(req.voice) else ""}),
         )]))
         .to_jwt()
     )

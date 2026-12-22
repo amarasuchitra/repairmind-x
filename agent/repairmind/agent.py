@@ -33,6 +33,7 @@ from .audio_warmup import warm_up_resampler
 from .frames import FrameGrabber
 from .manuals import ManualIndex, manual_path
 from .prompts import GREETING, MECHANIC_INSTRUCTIONS
+from . import voice_lock
 from .expert import detector as expert_detector
 from .expert import products as expert_products
 from .session import GateResult, Hypothesis, RepairSession
@@ -614,6 +615,7 @@ async def entrypoint(ctx: JobContext) -> None:
 
     metadata = getattr(ctx.job, "metadata", "") or ""
     log.info("call started in room %s, mode %s", ctx.room.name, _mode(metadata))
+    audio_input = await asyncio.to_thread(voice_lock.audio_input, SESSIONS_DIR, metadata, voice_lock.tell_app(ctx.room))
     if _mode(metadata) == "guide":
         from .guide import live as guide_live
 
@@ -624,7 +626,7 @@ async def entrypoint(ctx: JobContext) -> None:
                                               temperature=0.5, **({"language": speech_code} if speech_code else {})),
             max_tool_steps=8,
         )
-        await guide_live.run(ctx, session, language, ui_language)
+        await guide_live.run(ctx, session, language, ui_language, audio_input)
         return
     if _mode(metadata) == "build":
         from .coach import entry as coach_entry
@@ -640,7 +642,8 @@ async def entrypoint(ctx: JobContext) -> None:
             max_tool_steps=8,
         )
         safe = re.sub(r"[^a-zA-Z0-9_-]", "", ctx.room.name)[:64] or "room"
-        await coach_entry.run(ctx, session, frames, language, ui_language, SESSIONS_DIR / "builds" / safe)
+        await coach_entry.run(ctx, session, frames, language, ui_language, SESSIONS_DIR / "builds" / safe,
+                              audio_input)
         return
 
     # Resume a dropped call: the web app reuses the room name for the same repair.
@@ -760,7 +763,7 @@ async def entrypoint(ctx: JobContext) -> None:
     await session.start(
         agent=mechanic,
         room=ctx.room,
-        room_options=room_io.RoomOptions(video_input=True),
+        room_options=room_io.RoomOptions(video_input=True, audio_input=audio_input),
     )
     await mechanic.publish(TOPIC_STATE, state.ui_state())
     if state.parts:

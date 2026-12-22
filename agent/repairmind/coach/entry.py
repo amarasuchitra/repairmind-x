@@ -19,7 +19,7 @@ log = logging.getLogger("repairmind.coach")
 
 
 async def run(ctx: JobContext, session: AgentSession, frames: FrameGrabber, language: str, ui_language: str,
-              work_dir: Path) -> None:
+              work_dir: Path, audio_input: room_io.AudioInputOptions | bool = True) -> None:
     coach = Coach(ctx, frames, work_dir, i18n.call_rules(language, ui_language))
     got = asyncio.Event()
 
@@ -36,7 +36,7 @@ async def run(ctx: JobContext, session: AgentSession, frames: FrameGrabber, lang
         asyncio.create_task(handle())
 
     ctx.room.register_text_stream_handler(TOPIC_BRIEF, on_brief)
-    await session.start(agent=coach, room=ctx.room, room_options=room_io.RoomOptions(video_input=True))
+    await session.start(agent=coach, room=ctx.room, room_options=room_io.RoomOptions(video_input=True, audio_input=audio_input))
     try:
         await asyncio.wait_for(got.wait(), 15)
     except asyncio.TimeoutError:

@@ -13,6 +13,7 @@ import {
 import { ConnectionState, Track } from "livekit-client";
 import { ARLayer } from "../ar/ARLayer";
 import { useI18n } from "../i18n";
+import { IgnoredNote } from "../voice/IgnoredNote.tsx";
 import { TOPIC_MARKER, type Marker } from "../types";
 import { TOPIC_APP, TOPIC_BRIEF, TOPIC_BUILD, readAction, type AppAction, type Brief, type BuildView } from "./coach.ts";
 
@@ -30,6 +31,7 @@ export function BuildCall({ serverUrl, token, brief, big, onBig, onAction, onEnd
       onDisconnected={() => onEnd()} onError={(e) => onEnd(e.message)} className={`bc${big ? " big" : ""}`}>
       <Inner brief={brief} big={big} onBig={onBig} onAction={onAction} onEnd={() => onEnd()} />
       <RoomAudioRenderer />
+      <IgnoredNote />
     </LiveKitRoom>
   );
 }

@@ -124,7 +124,8 @@ GREETING = ("Greet them in one short, warm sentence. If STATE shows a project in
             "the next move; otherwise ask what they'd like to make, fix or improve today.")
 
 
-async def run(ctx: JobContext, session: AgentSession, language: str, ui_language: str) -> None:
+async def run(ctx: JobContext, session: AgentSession, language: str, ui_language: str,
+              audio_input: room_io.AudioInputOptions | bool = True) -> None:
     guide = GuideVoice(ctx, i18n.call_rules(language, ui_language))
     got = asyncio.Event()
 
@@ -140,7 +141,7 @@ async def run(ctx: JobContext, session: AgentSession, language: str, ui_language
         asyncio.create_task(handle())
 
     ctx.room.register_text_stream_handler(TOPIC_CONTEXT, on_context)
-    await session.start(agent=guide, room=ctx.room, room_options=room_io.RoomOptions(video_input=False))
+    await session.start(agent=guide, room=ctx.room, room_options=room_io.RoomOptions(video_input=False, audio_input=audio_input))
     try:
         await asyncio.wait_for(got.wait(), 10)
     except asyncio.TimeoutError:

@@ -1,0 +1,10 @@
+.vl-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid rgba(70, 226, 255, 0.35); border-radius: 12px; background: rgba(70, 226, 255, 0.07); font-size: 0.9rem; line-height: 1.45; }
+.vl-card p, .vl-card blockquote { margin: 0; }
+.vl-card blockquote { font-size: 1.02rem; font-weight: 600; }
+.vl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.vl-err { color: #ffb4a8; }
+.vl-line { margin: 0; text-align: center; font-size: 0.8rem; opacity: 0.85; }
+.vl-bar { display: block; height: 4px; border-radius: 2px; background: rgba(70, 226, 255, 0.18); overflow: hidden; }
+.vl-bar i { display: block; height: 100%; background: rgb(70, 226, 255); transform-origin: left; animation: vl-fill linear forwards; }
+@keyframes vl-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.vl-note { position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 90; max-width: 90vw; padding: 7px 14px; border-radius: 999px; background: rgba(8, 18, 28, 0.92); border: 1px solid rgba(70, 226, 255, 0.35); color: #dff6ff; font-size: 0.85rem; pointer-events: none; }

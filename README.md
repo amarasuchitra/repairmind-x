@@ -339,6 +339,33 @@ Uploading uses `arduino-cli` on the computer that runs the agent (see `RMX_ARDUI
 It only ever writes the sketch into its own folder under `sessions/builds/` and runs fixed `arduino-cli` commands.
 It does not control anything else on the computer.
 
+## Answering only you (`agent/repairmind/voice_lock.py`)
+
+The live voices always listen, so without this they also answer a video on your phone or people nearby. Asking the
+model to ignore background speech didn't work in tests, so the choice is made before any sound reaches it:
+
+1. Press **Teach it your voice** in the assistant panel and read one sentence. A voiceprint (a list of numbers, not a
+   recording) is saved in `sessions/voice/` on the computer that runs the agent.
+2. From then on each call compares what it hears with that voiceprint, on that computer, and passes on only your voice.
+   Everything else becomes silence, and the app says "Ignored a voice that isn't yours".
+3. **Forget my voice** goes back to answering everyone. `RMX_VOICE_LOCK=0` turns it off for all browsers. If the voice
+   model can't load, the call works as before, without the lock.
+
+Simulated with 15 recorded speakers in echoing rooms: 98% of the taught person's sentences got through (92% of answers
+under a second), and 94% of 25-second stretches of someone else talking were fully silent. When the person talked over a
+video, 77% of sentences got through. Real rooms and microphones will differ.
+
+What it can't do:
+- Your own voice in a video still passes, and a very similar voice sometimes does.
+- It needs about a second of speech to decide, so answers start a little later.
+- A warning shouted by someone else isn't heard, nor is a machine's sound: the checks that watch for danger words only
+  hear you.
+- The voiceprint belongs to one browser: teach it again on your phone.
+- The browser's own speech recognition, used when the live voice can't connect, isn't filtered.
+
+The voice model is NVIDIA NeMo TitaNet-small ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), run with
+sherpa-onnx. It is downloaded once (40 MB) and its checksum is verified.
+
 ## Run it
 
 You need: a free LiveKit Cloud project (URL, API key, secret) and a free Google AI Studio API key. That's all; the app runs entirely on free tiers.

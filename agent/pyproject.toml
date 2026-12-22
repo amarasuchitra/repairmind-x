@@ -15,6 +15,7 @@ dependencies = [
   "pyyaml>=6.0",
   "pillow>=10.0",
   "numpy>=1.26",
+  "sherpa-onnx>=1.12",
   "xlsxwriter>=3.2",
   "openpyxl>=3.1",
 ]
