@@ -60,7 +60,7 @@ export function Solid() {
 }
 
 /** The projector the hologram stands over, its beam, and the dust in it. radius and height are in the scene's own units. */
-export function Projector({ radius, y, height }: { radius: number; y: number; height: number }) {
+export function Projector({ radius, y, height, quiet }: { radius: number; y: number; height: number; /** only the floor: the rings would run behind fine wires */ quiet?: boolean }) {
   const spin = useRef<THREE.Group>(null);
   const dust = useRef<THREE.Points>(null);
   const reduced = useMemo(still, []);
@@ -96,11 +96,11 @@ export function Projector({ radius, y, height }: { radius: number; y: number; he
   );
   return (
     <group position={[0, y, 0]} scale={[radius, radius, radius]}>
-      {ring(0.985, 1.0, 1)}{ring(0.7, 0.704, 0.5)}{ring(1.2, 1.204, 0.4)}{ring(0.3, 0.303, 0.4)}
+      {quiet ? ring(0.985, 0.992, 0.35) : <>{ring(0.985, 1.0, 1)}{ring(0.7, 0.704, 0.5)}{ring(1.2, 1.204, 0.4)}{ring(0.3, 0.303, 0.4)}
       <group ref={spin}>
         <lineSegments geometry={ticks}><lineBasicMaterial color={HOLO} transparent opacity={0.6} toneMapped={false} /></lineSegments>
         {[0, 1, 2].map((i) => <mesh key={i} rotation={flat}><ringGeometry args={[0.86, 0.9, 40, 1, (i * Math.PI * 2) / 3, 1.1]} /><meshBasicMaterial color={HOLO} transparent opacity={0.55} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} /></mesh>)}
-      </group>
+      </group></>}
       {/* the floor: a grid that fades into the dark */}
       <mesh rotation={flat} position={[0, -0.01, 0]}>
         <planeGeometry args={[7, 7]} />
@@ -115,9 +115,9 @@ export function Projector({ radius, y, height }: { radius: number; y: number; he
           vertexShader="varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }"
           fragmentShader={"uniform vec3 uColor; uniform float uTime; varying vec2 u; void main(){ float s = 0.75 + 0.25 * sin(u.x * 190.0 + uTime * 0.6) * sin(u.x * 47.0 - uTime * 0.4); gl_FragColor = vec4(uColor * pow(1.0 - u.y, 3.0) * 0.1 * s, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }"} />
       </mesh>
-      <points ref={dust} geometry={motes} scale={[1, height / radius, 1]}>
+      {!quiet && <points ref={dust} geometry={motes} scale={[1, height / radius, 1]}>
         <pointsMaterial color="#9fe6ff" size={1.6} sizeAttenuation={false} transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
-      </points>
+      </points>}
     </group>
   );
 }

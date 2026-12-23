@@ -235,7 +235,8 @@ export interface Shell {
 }
 
 export function buildShell(s: ShellSpec, samples = 120): Shell {
-  const profile = resample(normalize(s.outline, s.width, s.height), samples);
+  // even points can miss the very tips, so it is brought back to the size asked for
+  const profile = normalize(resample(normalize(s.outline, s.width, s.height), samples), s.width, s.height);
   const wall = Math.max(0.4, s.wall);
   const outer = layers(profile, s.depth / 2, s.round);
   const innerProfile = inset(profile, wall);
@@ -417,7 +418,7 @@ function offsets(b: ReturnType<typeof bbox>): Pt[] {
 
 /** The smallest uniform scale (1–4×) that makes the parts fit, or null. */
 export function scaleToFit(s: ShellSpec, parts: Box3[]): number | null {
-  const ok = (k: number) => fit(buildShell({ ...s, width: s.width * k, height: s.height * k, depth: s.depth * k }, 72), parts).ok;
+  const ok = (k: number) => fit(buildShell({ ...s, width: s.width * k, height: s.height * k, depth: s.depth * k }), parts).ok;
   if (ok(1)) return 1;
   if (!ok(4)) return null;
   let lo = 1, hi = 4;

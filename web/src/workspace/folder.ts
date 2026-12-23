@@ -10,6 +10,8 @@ import type { Report } from "../build/engine.ts";
 import { firmware } from "../build/firmware.ts";
 import type { Project } from "../build/project.ts";
 import { buildShell, halfMesh, stl, type ShellSpec } from "../sim/shell.ts";
+import { bench } from "../cad/bench.ts";
+import { benchText } from "../cad/teach.ts";
 import { buildPack, buyCsv, readings, toolsFor, wireList } from "./precision.ts";
 import { specMarkdown, specSheet } from "../build/spec.ts";
 
@@ -23,9 +25,10 @@ export interface FolderFile {
 
 export const slug = (s: string) => (s || "project").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "project";
 
-export function projectFiles(project: Project, report: Report, body?: { spec: ShellSpec } | null): { root: string; files: FolderFile[] } {
+export function projectFiles(project: Project, report: Report, body?: { spec: ShellSpec } | null, halves?: { front: ArrayBuffer; back: ArrayBuffer } | null): { root: string; files: FolderFile[] } {
   const root = slug(project.name);
   const code = firmware(project, report);
+  const desk = bench(project, report);
   const sketch = code.name.replace(/\.ino$/, "");
   const wires = wireList(report);
   const tests = readings(report);
@@ -35,7 +38,7 @@ export function projectFiles(project: Project, report: Report, body?: { spec: Sh
     { path: `${sketch}/${sketch}.ino`, about: "The program for the board (open in Arduino IDE)", data: code.code },
     {
       path: "wiring.md", about: "Every wire, numbered, with its colour",
-      data: [`# Wiring: ${project.name}`, "", ...wires.map((w) => `- [ ] ${w.n}. ${w.text}`), "", ...(report.pinMap.length ? ["## Board pins", "", ...report.pinMap.map((p) => `- ${p.pin}: ${p.use}`)] : [])].join("\n") + "\n",
+      data: [`# Wiring: ${project.name}`, "", ...wires.map((w) => `- [ ] ${w.n}. ${w.text}`), "", ...(report.pinMap.length ? ["## Board pins", "", ...report.pinMap.map((p) => `- ${p.pin}: ${p.use}`)] : []), ...(desk ? ["", "## On the breadboard, hole by hole", "", benchText(project, report, desk)] : [])].join("\n") + "\n",
     },
     {
       path: "tests.md", about: "What the multimeter should read",
@@ -52,7 +55,7 @@ export function projectFiles(project: Project, report: Report, body?: { spec: Sh
   if (body?.spec) {
     const shell = buildShell(body.spec);
     for (const [side, name] of [[1, "front"], [-1, "back"]] as const) {
-      files.push({ path: `body/${root}_${name}.stl`, about: `Printable ${name} half of the body`, data: new Uint8Array(stl(halfMesh(shell, side), `${project.name} ${name}`)) });
+      files.push({ path: `body/${root}_${name}.stl`, about: `Printable ${name} half of the body`, data: new Uint8Array(halves?.[name] ?? stl(halfMesh(shell, side), `${project.name} ${name}`)) });
     }
   }
   return { root, files };

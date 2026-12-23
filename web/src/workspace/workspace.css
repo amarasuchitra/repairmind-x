@@ -168,7 +168,7 @@
 .ws-file-head small { color: var(--ws-dim); font-size: 0.78rem; }
 .ws-file .ws-code { max-height: none; }
 .ws-file-bin { margin: 0; padding: 18px; border-radius: 12px; border: 1px dashed var(--ws-line-hi); color: #b6c3da; line-height: 1.5; }
-.xv { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.xv { isolation: isolate; position: absolute; inset: 0; display: flex; flex-direction: column; }
 .xv-canvas { position: relative; flex: 1 1 0; min-height: 0; }
 .xv-callout.under { transform: translate(-50%, 8px); cursor: default; }
 .xv canvas { touch-action: none; }
@@ -183,7 +183,57 @@
 .xv-guide-nav button:disabled { opacity: 0.4; }
 .xv-guide-nav button.go { background: var(--ws-accent); border-color: var(--ws-accent); color: #04101c; }
 .gd-step3d { position: relative; height: min(52dvh, 460px); min-height: 320px; margin-bottom: 14px; border: 1px solid var(--ws-line); border-radius: 14px; overflow: hidden; }
-@media (max-width: 760px) { .xv-guide { flex-direction: column; align-items: stretch; gap: 8px; padding: 9px 11px; } .xv-guide-nav { justify-content: space-between; } }
+.xv-guide { flex-direction: column; align-items: stretch; gap: 10px; max-height: 52%; overflow-y: auto; }
+/* beside the hologram: the words get a column of their own, with the buttons always in reach */
+.xv.beside { flex-direction: row; }
+.xv.beside .xv-guide { flex: 0 0 clamp(270px, 40%, 420px); margin: 12px 12px 12px 0; max-height: none; }
+.xv.beside .xv-guide-head { flex-direction: column; align-items: stretch; position: sticky; top: -10px; margin: -10px -14px 0; padding: 10px 14px; background: #070f20; z-index: 1; }
+.xv.beside .xv-guide-nav { flex-wrap: wrap; justify-content: space-between; }
+.xv.beside .xv-guide-nav .go { margin-inline-start: auto; }
+.xv.beside .xv-lesson, .xv.beside .xv-flow { grid-template-columns: minmax(0, 1fr); }
+.xv.beside .xv-tools { right: auto; left: 12px; top: auto; bottom: 12px; }
+.xv.beside .xv-tools button span { display: none; }
+/* the lesson has the step's words and buttons, so the cards under it keep to one line */
+.ws-lesson .ws-step-body { display: none; }
+.ws-lesson .ws-camcard:not(.big):not(:has(video)) .ws-card-head { display: none; }
+.ws-lesson .ws-camcard:not(.big):not(:has(video)) .ws-cam-view { height: auto; flex: 1; border: 0; background: none; }
+.ws-lesson .ws-camcard:not(.big):not(:has(video)) .ws-cam-off { flex-direction: row; flex-wrap: wrap; padding: 0; background: none; }
+.ws-lesson .ws-cam-off .hint { display: none; }
+.xv-guide-head { display: flex; align-items: center; gap: 14px; }
+.xv-lesson { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 18px; border-top: 1px solid var(--ws-line-hi); padding-top: 10px; }
+.xv-lesson h4 { margin: 0 0 3px; font-size: 0.72rem; font-weight: 700; color: var(--ws-accent); }
+.xv-lesson p, .xv-lesson li { margin: 0; font-size: 0.84rem; line-height: 1.45; color: #dbe5f6; }
+.xv-lesson ol { margin: 0; padding-left: 1.3em; display: grid; gap: 3px; }
+.xv-lesson .ok h4 { color: #5df08a; }
+.xv-lesson .watch h4 { color: #ffb347; }
+.xv-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 8px; }
+.xv ol.xv-flow { padding: 0; }
+.xv-flow li { margin: 0; min-width: 0; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--ws-line-hi); font-size: 0.8rem; line-height: 1.4; color: #b6c3da; }
+.xv-flow li b { display: block; margin-bottom: 3px; font-size: 0.76rem; }
+.xv-flow li.on { border-color: #ffb347; color: #fff; background: rgba(255, 179, 71, 0.1); }
+.xv-code { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.xv-code code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.74rem; padding: 3px 6px; border-radius: 5px; background: rgba(0, 0, 0, 0.45); color: #ffe066; }
+.xv-code code i { font-style: normal; opacity: 0.5; margin-right: 8px; }
+.xv-code small { font-size: 0.74rem; }
+.xv-pin.holo-tag { border: 0; display: inline-block; transform: translate(14px, -50%); white-space: nowrap; padding: 2px 7px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; color: #04101c; background: #ffd98a; }
+.xv-pin.holo-tag.hole { background: #fff; }
+.xv-pin.holo-tag.small { font-size: 0.68rem; padding: 1px 5px; }
+.xv-callout small { font-weight: 500; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.xv-data { position: absolute; top: 56px; right: 12px; bottom: 12px; width: min(330px, calc(100% - 24px)); z-index: 50; overflow-y: auto; padding: 12px 14px; border-radius: 13px; background: rgba(5, 12, 27, 0.96); border: 1px solid rgba(70, 226, 255, 0.4); font-size: 0.82rem; line-height: 1.45; }
+.xv-data header { display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; }
+.xv-data header button { font-size: 1.3rem; line-height: 1; padding: 4px 9px; background: none; border: 0; color: inherit; }
+.xv-data h4 { margin: 0 0 4px; font-size: 0.86rem; }
+.xv-data p { margin: 4px 0 8px; color: #b6c3da; }
+.xv-data ul { list-style: none; margin: 10px 0 0; padding: 0; }
+.xv-data li { padding: 9px 0; border-top: 1px solid var(--ws-line-hi); }
+.xv-data li > div:first-child { display: flex; justify-content: space-between; gap: 10px; }
+.xv-data li small { display: block; color: #b6c3da; }
+.xv-data li small.drawing { color: #5df08a; } .xv-data li small.typical { color: #ffb347; }
+.xv-data-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; align-items: center; }
+.xv-data-files a { color: var(--ws-accent); }
+.xv-data-files button, .xv-data-left button { padding: 5px 9px; border-radius: 8px; border: 1px solid var(--ws-line-hi); background: rgba(255, 255, 255, 0.05); color: var(--ws-ink); font-size: 0.78rem; }
+.xv-data-left { padding: 6px 10px; border-radius: 9px; border: 1px solid #ffb347; margin-bottom: 8px; }
+@media (max-width: 760px) { .ws-lesson:not(.ws-home) .ws-stage { height: 84dvh; } .xv:has(.xv-guide) .xv-name { display: none; } .xv-guide { gap: 8px; padding: 9px 11px; max-height: 58%; } .xv-guide-head { flex-direction: column; align-items: stretch; gap: 8px; } .xv-guide-nav { flex-wrap: wrap; justify-content: space-between; } .xv-lesson, .xv-flow { grid-template-columns: minmax(0, 1fr); } }
 .xv-wait { display: grid; place-items: center; }
 .xv-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; z-index: 2; }
 .xv-tools button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 10px; background: rgba(8, 16, 34, 0.78); color: #c4d2ea; border: 1px solid var(--ws-line-hi); font-size: 0.8rem; backdrop-filter: blur(6px); }

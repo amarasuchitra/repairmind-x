@@ -25,6 +25,9 @@ export interface Conn {
   kind: "5v" | "3v3" | "gnd" | "batt" | "signal" | "audio";
   /** something that goes in the wire, like a resistor */
   via?: string;
+  /** which placed parts the two ends belong to: names alone can't tell two of the same part apart */
+  a?: string;
+  b?: string;
 }
 
 export interface Pin { pin: string; use: string }
@@ -258,11 +261,18 @@ export function analyze(project: Project): Report {
       conns.push({ from: short(source), fromPin: "−", to: b, toPin: GND, kind: "gnd" });
     }
   }
+  const uidOf = (id: string) => items.find((x) => x.part.id === id)?.placed.uid;
+  for (const c of conns) {
+    c.a = uidOf(c.from === "5 V booster" ? "boost5" : source!.id);
+    c.b = uidOf(c.to === "5 V booster" ? "boost5" : board!.id);
+  }
   const speakerTo = has("player") ? "player" : has("amp") ? "amp" : null;
   for (const { placed, part } of active) {
     const name = short(part);
     const pins = pinsOf[placed.uid] ?? {};
-    const supply = railFor(part, board);
+    // a light sensor is a bare resistor with two legs: it has no supply pins of its own
+    const supply = part.id === "light" ? "none" : railFor(part, board);
+    const first = conns.length;
     if (supply === "5v") {
       conns.push({ from: name, fromPin: part.id === "amp" ? "VIN" : "VCC", to: b, toPin: pin5, kind: "5v" });
       conns.push({ from: name, fromPin: GND, to: b, toPin: GND, kind: "gnd" });
@@ -274,6 +284,7 @@ export function analyze(project: Project): Report {
       const via = speakerTo === "player" ? ["SPK_1", "SPK_2"] : ["+", "−"];
       conns.push({ from: name, fromPin: "+", to: short(BY_ID[speakerTo]), toPin: via[0], kind: "audio" });
       conns.push({ from: name, fromPin: "−", to: short(BY_ID[speakerTo]), toPin: via[1], kind: "audio" });
+      for (const c of conns.slice(first)) { c.a = placed.uid; c.b = uidOf(speakerTo); }
       continue;
     }
     if (!part.pins || !board) continue;
@@ -293,6 +304,7 @@ export function analyze(project: Project): Report {
     }
     if (part.id === "mic") conns.push({ from: name, fromPin: "L/R", to: b, toPin: GND, kind: "gnd" });
     if (part.id === "light") conns.push({ from: name, fromPin: "leg 2", to: b, toPin: board.logic === 3.3 ? "3V3" : "5V", kind: board.logic === 3.3 ? "3v3" : "5v" });
+    for (const c of conns.slice(first)) { c.a = placed.uid; c.b = board ? uidOf(board.id) : undefined; }
   }
 
   // --- voltages and the current budget --------------------------------------------------------------------

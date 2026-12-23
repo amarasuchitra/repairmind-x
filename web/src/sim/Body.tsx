@@ -7,7 +7,11 @@ import { short } from "../build/engine.ts";
 import type { Project } from "../build/project.ts";
 import { useI18n } from "../i18n";
 import { trace } from "./outline.ts";
-import { MATERIALS, PRESETS, buildShell, engineering, fit, halfMesh, scaleToFit, stl, type Box3, type Pt, type ShellSpec, type Tri } from "./shell.ts";
+import { CadPart } from "../cad/CadPart.tsx";
+import { growToFit, layout } from "../cad/layout.ts";
+import { meshStl, useCase } from "../cad/useCase.ts";
+import { shellGeometry } from "../workspace/models.tsx";
+import { MATERIALS, PRESETS, buildShell, engineering, halfMesh, stl, type Pt, type ShellSpec } from "./shell.ts";
 import "./sim.css";
 
 const STORE = "rmx.build.body";
@@ -35,10 +39,12 @@ export function BodyView({ project, initial }: { project: Project; initial?: Sav
   const set = (p: Partial<ShellSpec>) => setS((x) => ({ ...x, spec: { ...x.spec, ...p, round: Math.min(p.round ?? x.spec.round, (p.depth ?? x.spec.depth) / 2) } }));
 
   const shell = useMemo(() => buildShell(spec), [spec]);
-  const front = useMemo(() => halfMesh(shell, 1), [shell]);
-  const back = useMemo(() => halfMesh(shell, -1), [shell]);
-  const parts: Box3[] = useMemo(() => project.parts.map((p) => BY_ID[p.id]).filter(Boolean).filter((p) => p.id !== "switch").map((p) => ({ name: short(p), size: p.size })), [project.parts]);
-  const f = useMemo(() => fit(shell, parts), [shell, parts]);
+  const plan = useMemo(() => layout(project, spec), [project, spec]);
+  const solid = useCase(spec, plan);
+  const plainFront = useMemo(() => shellGeometry(halfMesh(shell, 1)), [shell]);
+  const plainBack = useMemo(() => shellGeometry(halfMesh(shell, -1)), [shell]);
+  useEffect(() => () => { plainFront.dispose(); plainBack.dispose(); }, [plainFront, plainBack]);
+  const names = plan.left.map((uid) => { const id = project.parts.find((p) => p.uid === uid)?.id; return id && BY_ID[id] ? short(BY_ID[id]) : ""; }).join(", ");
   const eng = useMemo(() => engineering(spec, shell, s.squeeze), [spec, shell, s.squeeze]);
   const material = MATERIALS.find((m) => m.id === spec.material) ?? MATERIALS[0];
 
@@ -61,7 +67,8 @@ export function BodyView({ project, initial }: { project: Project; initial?: Sav
   };
 
   const download = (side: 1 | -1) => {
-    const buf = stl(halfMesh(shell, side), `${project.name || "product"} ${side === 1 ? "front" : "back"}`);
+    const name = `${project.name || "product"} ${side === 1 ? "front" : "back"}`;
+    const buf = solid ? meshStl(side === 1 ? solid.front : solid.back, name) : stl(halfMesh(shell, side), name);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([buf], { type: "model/stl" }));
     a.download = `${(project.name || "product").toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40) || "product"}_${side === 1 ? "front" : "back"}.stl`;
@@ -70,9 +77,8 @@ export function BodyView({ project, initial }: { project: Project; initial?: Sav
   };
 
   const grow = () => {
-    const k = scaleToFit(spec, parts);
-    if (k === null) { setErr(t("body.cantGrow")); return; }
-    set({ width: Math.ceil(spec.width * k), height: Math.ceil(spec.height * k), depth: Math.ceil(spec.depth * k) });
+    const g = growToFit(project, spec);
+    if (g) set(g); else setErr(t("body.cantGrow"));
   };
 
   const aspect = useMemo(() => { const xs = spec.outline.map((p) => p[0]), ys = spec.outline.map((p) => p[1]); return (Math.max(...ys) - Math.min(...ys)) / Math.max(1e-9, Math.max(...xs) - Math.min(...xs)); }, [spec.outline]);
@@ -83,21 +89,18 @@ export function BodyView({ project, initial }: { project: Project; initial?: Sav
       <p className="lab-muted">{t("body.intro")}</p>
       <div className="body-grid">
         <div className="body-view">
-          <Canvas key={Math.round(span / 15)} camera={{ position: [span * 0.55, span * 0.45, span * 1.7], fov: 40, near: 1, far: span * 20 }} dpr={[1, 2]}>
+          <Canvas key={Math.round(span / 15)} camera={{ position: [span * 1.75, span * 0.95, span * 1.95], fov: 40, near: 1, far: span * 20 }} dpr={[1, 2]}>
             <color attach="background" args={["#060b16"]} />
             <hemisphereLight args={["#cfeeff", "#1a2440", 1.1]} />
             <directionalLight position={[span, span * 2, span * 1.5]} intensity={1.3} />
-            <Half tris={front} offset={open ? spec.depth * 1.2 : 0} opacity={open ? 0.22 : 0.38} />
-            <Half tris={back} offset={0} opacity={open ? 0.9 : 0.38} />
-            {f.placed.map((p, i) => (
-              <mesh key={i} position={[p.x, p.y, 0]} rotation={[0, 0, (f.angle * Math.PI) / 180]}>
-                <boxGeometry args={[p.w, p.h, p.d]} />
-                <meshStandardMaterial color={BOX_COLORS[i % BOX_COLORS.length]} />
-              </mesh>
+            <Half geo={solid?.front ?? plainFront} offset={open ? spec.depth * 1.2 : 0} opacity={open ? 0.22 : 0.38} />
+            <Half geo={solid?.back ?? plainBack} offset={0} opacity={open ? 0.9 : 0.38} />
+            {plan.mounts.map((m) => (
+              <group key={m.uid} position={m.pos} rotation={[m.flip ? Math.PI : 0, 0, (m.turn * Math.PI) / 180, "ZYX"]}><CadPart id={m.id} look="real" /></group>
             ))}
-            <OrbitControls makeDefault />
+            <OrbitControls makeDefault target={[0, 0, spec.depth * 0.5]} />
           </Canvas>
-          <span className={`body-fit ${f.ok ? "ok" : "bad"}`}>{f.ok ? t("body.fits") : t("body.noFit")} · {auto(f.reason)}</span>
+          <span className={`body-fit ${plan.left.length ? "bad" : "ok"}`}>{plan.left.length ? `${t("body.noFit")} · ${t("xv.caseLeft", { parts: auto(names) })}` : t("body.fits")}</span>
         </div>
 
         <div className="body-side">
@@ -137,7 +140,7 @@ export function BodyView({ project, initial }: { project: Project; initial?: Sav
             </label>
             <p className="lab-muted">{auto(material.note)}</p>
             <div className="sim-btns">
-              {!f.ok && <button className="lab-btn solid" onClick={grow}>{t("body.grow")}</button>}
+              {plan.left.length > 0 && <button className="lab-btn solid" onClick={grow}>{t("body.grow")}</button>}
               {eng.safety < 2 && <button className="lab-btn" onClick={() => set({ wall: Math.ceil(eng.wallFor2 * 5) / 5 })}>{t("body.thicken", { mm: (Math.ceil(eng.wallFor2 * 5) / 5).toFixed(1) })}</button>}
               <button className="lab-btn" onClick={() => setOpen((o) => !o)}>{open ? t("body.close") : t("body.open")}</button>
             </div>
@@ -174,16 +177,7 @@ export function BodyView({ project, initial }: { project: Project; initial?: Sav
   );
 }
 
-const BOX_COLORS = ["#38d6e8", "#f5b544", "#8b7bff", "#3ecf8e", "#ff7a9a", "#9fb4d6"];
-
-function Half({ tris, offset, opacity }: { tris: Tri[]; offset: number; opacity: number }) {
-  const geo = useMemo(() => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(tris.flat()), 3));
-    g.computeVertexNormals();
-    return g;
-  }, [tris]);
-  useEffect(() => () => geo.dispose(), [geo]);
+function Half({ geo, offset, opacity }: { geo: THREE.BufferGeometry; offset: number; opacity: number }) {
   return (
     <mesh geometry={geo} position={[0, 0, offset]}>
       <meshStandardMaterial color="#cfd8ea" metalness={0.05} roughness={0.55} transparent opacity={opacity} side={THREE.DoubleSide} depthWrite={opacity > 0.6} />

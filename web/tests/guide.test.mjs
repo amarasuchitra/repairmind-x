@@ -67,7 +67,7 @@ test("the body is shaped around the parts and keeps its proportions", () => {
   const r = shapeBody(p, freshBody(), [{ key: "shape", value: "round" }, { key: "width", value: "40" }, { key: "fit", value: "yes" }]);
   assert.equal(r.body.source, "round");
   assert.equal(r.body.spec.width, r.body.spec.height); // a round outline stays round
-  assert.match(r.text, /Electronics fit/);
+  assert.match(r.text, /Every part has its place inside/);
   assert.match(bodyText(p, r.body), /Mass about \d+ g/);
   const m = shapeBody(p, freshBody(), [{ key: "material", value: "PLA" }, { key: "wall", value: "50" }]);
   assert.equal(m.body.spec.material, "pla");

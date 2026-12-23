@@ -17,6 +17,8 @@ FQBN = {"esp32": "esp32:esp32:esp32", "nano": "arduino:avr:nano"}
 class Wire(BaseModel):
     n: int
     text: str
+    # which breadboard holes it goes in, in the words the screen shows
+    how: str = ""
     from_: str = Field("", alias="from")
     to: str = ""
     colour: str = ""
@@ -115,13 +117,13 @@ class BuildState(BaseModel):
             lines.append("WIRES (do them in this order; never invent another):")
             for w in b.wires:
                 mark = " [done, seen on camera]" if w.n in self.checked else " [done]" if w.n in self.done else ""
-                lines.append(f"  {w.n}. {w.text}{mark}")
+                lines.append(f"  {w.n}. {w.text}{mark}" + (f" HOW: {w.how}" if w.how else ""))
         if b.pins:
             lines.append("BOARD PINS: " + "; ".join(f"{p.pin} = {p.use}" for p in b.pins))
         if b.steps:
             lines.append("BUILD STEPS:")
             for i, s in enumerate(b.steps, 1):
-                lines.append(f"  {i}. {s.title}: " + " ".join(s.detail)[:400]
+                lines.append(f"  {i}. {s.title}: " + " ".join(s.detail)[:900]
                              + (f" SAFETY: {' '.join(s.safety)}" if s.safety else ""))
         if b.libs:
             lines.append("LIBRARIES: " + ", ".join(b.libs))

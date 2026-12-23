@@ -9,8 +9,11 @@ import { ACTIONS, TRIGGERS, emptyProject, uid, type Action, type Project, type T
 import { autoRules, suggest } from "../build/templates.ts";
 import type { Assessment } from "../build/assess.ts";
 import { Bench, defaultEnv, defaultMods, type Env, type Mods } from "../sim/bench.ts";
+import { bench } from "../cad/bench.ts";
+import { holesText } from "../cad/teach.ts";
 import { readingsText, wiresText } from "./precision.ts";
-import { MATERIALS, PRESETS, buildShell, engineering, fit, scaleToFit, type Box3, type ShellSpec } from "../sim/shell.ts";
+import { growToFit, layout } from "../cad/layout.ts";
+import { MATERIALS, PRESETS, buildShell, engineering, type ShellSpec } from "../sim/shell.ts";
 
 export type Tool =
   | "understand_idea" | "answer_questions" | "correct_understanding" | "start_build" | "suggest_parts" | "add_part"
@@ -236,12 +239,24 @@ export function benchRun(project: Project, s: BenchSetup): string {
 
 // --- the body ----------------------------------------------------------------------------------------------------
 
-export interface BodySaved { spec: ShellSpec; source: string; keep: boolean; squeeze: number }
+export interface BodySaved {
+  spec: ShellSpec; source: string; keep: boolean; squeeze: number;
+  /** the size the app chose by itself; once the person changes anything it no longer matches, and stays theirs */
+  auto?: string;
+}
 
-export const freshBody = (): BodySaved => ({ spec: { outline: PRESETS[0].make(), width: 100, height: 70, depth: 45, round: 8, wall: 2.4, material: "petg" }, source: "box", keep: true, squeeze: 100 });
+const sizeKey = (b: BodySaved) => [b.source, b.spec.width, b.spec.height, b.spec.depth, b.spec.round, b.spec.wall].join("/");
+const plainBox = (): BodySaved => ({ spec: { outline: PRESETS[0].make(), width: 100, height: 70, depth: 45, round: 8, wall: 2.4, material: "petg" }, source: "box", keep: true, squeeze: 100 });
+const byApp = (b: BodySaved): BodySaved => ({ ...b, auto: sizeKey(b) });
+export const freshBody = (): BodySaved => byApp(plainBox());
 
-export const bodyParts = (project: Project): Box3[] =>
-  project.parts.map((p) => BY_ID[p.id]).filter(Boolean).filter((p) => p.id !== "switch").map((p) => ({ name: short(p), size: p.size }));
+/** While nobody has chosen a size, the box is just big enough for the parts, with the ones people use at the front. Null when it already is. */
+export function autoBody(project: Project, b: BodySaved): BodySaved | null {
+  if (b.auto !== sizeKey(b)) return null;
+  const box = plainBox();
+  const next = byApp({ ...b, spec: { ...(growToFit(project, box.spec) ?? box.spec), material: b.spec.material } });
+  return next.auto === b.auto ? null : next;
+}
 
 const SHAPE_ALIAS: Record<string, string> = { rounded: "box", rect: "box", box: "box", round: "round", circle: "round", egg: "oval", oval: "oval", star: "star", heart: "heart" };
 
@@ -265,26 +280,24 @@ export function shapeBody(project: Project, prev: BodySaved, args: KV[]): { body
   s.spec.round = Math.min(s.spec.round, s.spec.depth / 2);
   const mat = MATERIALS.find((m) => m.id === (a.material ?? "").toLowerCase());
   if (mat) s.spec.material = mat.id;
-  const parts = bodyParts(project);
   let grew = "";
   if (bool(a.fit)) {
-    const k = scaleToFit(s.spec, parts);
-    if (k === null) grew = "Couldn't find a size that holds the parts in this shape. ";
-    else if (Math.abs(k - 1) > 0.01) {
-      s.spec.width = Math.ceil(s.spec.width * k); s.spec.height = Math.ceil(s.spec.height * k); s.spec.depth = Math.ceil(s.spec.depth * k);
-      grew = `Scaled ×${k.toFixed(2)} to just hold the parts. `;
-    }
+    const g = growToFit(project, s.spec);
+    if (!g) grew = "Couldn't find a size that holds the parts in this shape. ";
+    else if (g.width !== Math.ceil(s.spec.width)) { s.spec = g; grew = "Made it just big enough to hold the parts. "; }
   }
   return { body: s, text: grew + bodyText(project, s) };
 }
 
 export function bodyText(project: Project, s: BodySaved): string {
   const sh = buildShell(s.spec);
-  const f = fit(sh, bodyParts(project));
+  const l = layout(project, s.spec);
+  const names = (uids: string[]) => uids.map((u) => short(BY_ID[project.parts.find((p) => p.uid === u)!.id])).join(", ");
   const e = engineering(s.spec, sh, s.squeeze);
   const m = MATERIALS.find((x) => x.id === s.spec.material) ?? MATERIALS[0];
   return `Body: ${s.source}, ${s.spec.width} × ${s.spec.height} × ${s.spec.depth} mm, wall ${s.spec.wall} mm, ${m.name}. ` +
-    `${f.ok ? `Electronics fit with ${f.marginMm.toFixed(1)} mm to spare.` : `Electronics don't fit: ${f.reason}.`} ` +
+    `${l.left.length ? `No room inside for: ${names(l.left)}.` : "Every part has its place inside, with its opening."}${l.outside.length ? ` Outside on their own wires: ${names(l.outside)}.` : ""} ` +
+    `${l.bosses.length ? `Two halves held by ${l.bosses.length} M3 × ${l.screw} mm screws from the back. ` : ""}` +
     `Mass about ${e.massG.toFixed(0)} g, print about ${e.printH.toFixed(1)} h, about ₹${Math.round(e.costInr)}. ` +
     `Squeeze test (${e.squeezeN} N): safety factor ${e.safety.toFixed(1)}${e.safety < 2 ? `, below 2; a ${e.wallFor2.toFixed(1)} mm wall would reach 2` : ""}.`;
 }
@@ -347,6 +360,7 @@ export function stateText(x: {
 }): string {
   const m = x.memory;
   const steps = x.report?.steps ?? [];
+  const desk = x.project && x.report && steps[m.step - 1]?.kind === "wire" ? bench(x.project, x.report) : null;
   return [
     `Stage: ${m.stage}. On screen: ${m.view}.`,
     x.idea ? `Idea in their words: ${x.idea}` : "",
@@ -358,6 +372,7 @@ export function stateText(x: {
     x.report && x.report.conns.length ? `WIRING LIST (numbered; name wires by number):\n${wiresText(x.report)}` : "",
     x.report && x.report.conns.length ? `TESTS (multimeter readings a correct build gives):\n${readingsText(x.report)}` : "",
     m.step && steps[m.step - 1] ? `CURRENT STEP ${m.step} DETAIL: ${steps[m.step - 1].detail.join(" ")}${steps[m.step - 1].safety?.length ? ` SAFETY: ${steps[m.step - 1].safety!.join(" ")}` : ""}` : "",
+    desk ? `ON THE BREADBOARD (what the 3D view shows, hole by hole; use these exact holes):\n${holesText(x.project!, x.report!, desk)}` : "",
     x.report && x.report.conns.length ? `Wires the person ticked as placed: ${m.wires.length ? m.wires.join(", ") : "none yet"}.` : "",
     m.checkpoint ? `Waiting on checkpoint: ${m.checkpoint.question}` : "",
     x.bench ? `LAST BENCH RUN:\n${x.bench}` : "",

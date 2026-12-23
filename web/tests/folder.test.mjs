@@ -63,6 +63,7 @@ test("the live build coach gets the same wires, pins and code the person sees", 
   const b = briefFor(SAMPLE, report);
   assert.equal(b.board, "nano");
   assert.deepEqual(b.wires.map((w) => w.text), wireList(report).map((w) => w.text));
+  assert.ok(b.wires.every((w) => w.how), "the coach knows the holes the screen shows");
   assert.equal(b.code, firmware(SAMPLE, report).code);
   assert.ok(b.sketch.endsWith(".ino") && !b.sketch.endsWith(".ino.ino"));
   assert.ok(b.parts.length === SAMPLE.parts.length);
