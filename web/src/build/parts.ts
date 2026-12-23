@@ -81,7 +81,7 @@ export const BOARDS: Board[] = [
   {
     id: "esp32", name: "ESP32 board (Wi-Fi + Bluetooth)", category: "brain", icon: "◼",
     plain: "The brain. Runs your code, has Wi-Fi, and can listen through a digital microphone.",
-    priceInr: 420, size: [55, 28, 13], rail: "5v", volts: [4.4, 6], mA: 70, peakmA: 160,
+    priceInr: 420, size: [52, 28, 13], rail: "5v", volts: [4.4, 6], mA: 70, peakmA: 160,
     logic: 3.3, minIn: 4.4, max3v3mA: 500, canI2S: true, wifi: true,
     note: "ESP32-WROOM DevKit V1, 30 pins. Current is with Wi-Fi off, as the generated code sets it; Wi-Fi adds bursts of up to 250 mA. Its 3.3 V regulator (AMS1117) needs about 4.4 V in. GPIO 6–11 are the flash chip and 34–39 are inputs only. Pins are 3.3 V: never feed them 5 V.",
     pinPools: {
@@ -116,14 +116,14 @@ export const POWER: Power[] = [
   {
     id: "aa3", name: "3 × AA battery box with switch", category: "power", icon: "▥", kind: "battery",
     plain: "Three AA cells in a box. Safe and easy to replace. About 4.5 V.",
-    priceInr: 60, size: [58, 48, 16], rail: "none", mA: 0, peakmA: 0, v: [4.5, 3.3, 4.8], mAh: 2000, maxmA: 1500,
+    priceInr: 60, size: [70, 49, 19], rail: "none", mA: 0, peakmA: 0, v: [4.5, 3.3, 4.8], mAh: 2000, maxmA: 1500,
     note: "Alkaline AA: 4.8 V fresh, 3.3 V nearly flat. Too low for a 5 V board on its own as it runs down; pair it with a 5 V booster.",
     kids: "Use a box whose lid is held by a screw, so a child can't get at the cells.",
   },
   {
     id: "aa4nimh", name: "4 × AA rechargeable (NiMH) box", category: "power", icon: "▥", kind: "battery",
     plain: "Four rechargeable AA cells. About 4.8 V, close to the 5 V most parts want.",
-    priceInr: 520, size: [62, 58, 16], rail: "none", mA: 0, peakmA: 0, v: [4.8, 4.4, 5.6], mAh: 1900, maxmA: 2000,
+    priceInr: 520, size: [71, 65, 20], rail: "none", mA: 0, peakmA: 0, v: [4.8, 4.4, 5.6], mAh: 1900, maxmA: 2000,
     note: "NiMH: 5.6 V straight off the charger, about 4.8 V most of the time, 4.4 V nearly flat. Never put alkaline cells in a 4-cell box feeding 5 V parts: 4 fresh alkalines are 6.4 V.",
     kids: "Use a box whose lid is held by a screw. Charge the cells outside the toy.",
   },
@@ -137,13 +137,13 @@ export const POWER: Power[] = [
   {
     id: "usb", name: "USB power (charger or power bank)", category: "power", icon: "⎓", kind: "usb",
     plain: "Plug into any phone charger or power bank. A steady 5 V.",
-    priceInr: 120, size: [30, 15, 8], rail: "none", mA: 0, peakmA: 0, v: [5, 4.75, 5.1], mAh: 0, maxmA: 2000,
+    priceInr: 120, size: [22, 14, 5], rail: "none", mA: 0, peakmA: 0, v: [5, 4.75, 5.1], mAh: 0, maxmA: 2000,
     note: "Price is a USB cable and a panel socket. A power bank may switch itself off if the project draws under about 80 mA.",
   },
   {
     id: "boost5", name: "5 V booster (step-up board)", category: "power", icon: "⇡", kind: "boost",
     plain: "Turns 3–4.5 V from batteries into a steady 5 V, so nothing resets as the batteries run down.",
-    priceInr: 60, size: [37, 17, 6], rail: "none", mA: 0, peakmA: 0, v: [5, 5, 5], mAh: 0, maxmA: 1000,
+    priceInr: 60, size: [37, 17, 7], rail: "none", mA: 0, peakmA: 0, v: [5, 5, 5], mAh: 0, maxmA: 1000,
     note: "MT3608 (set the trimmer to 5.0 V with a meter before connecting anything) or a fixed 5 V boost board. About 85% efficient. It can't lower a voltage that is already above 5 V.",
   },
   {
@@ -164,20 +164,20 @@ export const PARTS: Part[] = [
   },
   {
     id: "soundsensor", name: "Sound sensor (clap detector)", category: "sound", icon: "👂",
-    plain: "Notices loud sounds like a clap or a shout. Works with any brain.", priceInr: 60, size: [32, 15, 8],
+    plain: "Notices loud sounds like a clap or a shout. Works with any brain.", priceInr: 60, size: [34, 16, 12],
     rail: "either", volts: [3.3, 5.5], mA: 4, peakmA: 4, signal: "analog", pins: ["AO"],
     note: "KY-038 / LM393 module. Use the analog output; the code sets the threshold.",
   },
   {
     id: "player", name: "MP3 voice player + microSD (DFPlayer Mini)", category: "sound", icon: "▶",
-    plain: "Plays recorded voice lines or songs from a memory card. The easiest way to make it talk.", priceInr: 380, size: [21, 21, 12],
+    plain: "Plays recorded voice lines or songs from a memory card. The easiest way to make it talk.", priceInr: 380, size: [20, 20, 12],
     rail: "5v", volts: [3.2, 5.2], mA: 20, peakmA: 400, signal: "uart", pins: ["RX", "TX"], needsOneOf: ["speaker"],
     note: "Price includes a 4–8 GB microSD card. Files go in the root as 0001.mp3, 0002.mp3… Its built-in 3 W amp drives the speaker directly. Put a 1 kΩ resistor in series with its RX pin.",
     libs: ["DFRobotDFPlayerMini"],
   },
   {
     id: "amp", name: "Speaker amplifier (MAX98357A)", category: "sound", icon: "◢",
-    plain: "Lets the ESP32 speak in a robot voice with no memory card.", priceInr: 220, size: [18, 18, 4],
+    plain: "Lets the ESP32 speak in a robot voice with no memory card.", priceInr: 220, size: [18, 19, 4],
     rail: "5v", volts: [2.5, 5.5], mA: 60, peakmA: 600, signal: "i2s_amp", pins: ["BCLK", "LRC", "DIN"], needsOneOf: ["speaker"],
     note: "I2S class-D amp, 3.2 W into 4 Ω at 5 V. The robot voice uses ESP8266Audio + ESP8266SAM; build with Arduino-ESP32 core 2.0.17 so both I2S users share the same driver.",
     libs: ["ESP8266Audio", "ESP8266SAM"],
@@ -205,7 +205,7 @@ export const PARTS: Part[] = [
   },
   {
     id: "strip", name: "Colour LED strip (30 LEDs, 1 m)", category: "light", icon: "━",
-    plain: "A metre of colour lights.", priceInr: 350, size: [60, 12, 3],
+    plain: "A metre of colour lights.", priceInr: 350, size: [67, 10, 3],
     rail: "5v", volts: [4.0, 5.3], mA: 300, peakmA: 720, signal: "led_data", pins: ["DIN"],
     note: "WS2812B 30/m, rolled up for the size. Brightness capped at 40% in code (about 720 mA peak). Feed power at the strip, not through the board.",
     libs: ["Adafruit NeoPixel"],
@@ -236,7 +236,7 @@ export const PARTS: Part[] = [
   },
   {
     id: "distance", name: "Distance sensor (ultrasonic)", category: "sense", icon: "⟫",
-    plain: "Measures how far away something is, 2 cm to about 3 m.", priceInr: 70, size: [45, 20, 15],
+    plain: "Measures how far away something is, 2 cm to about 3 m.", priceInr: 70, size: [45, 21, 15],
     rail: "5v", volts: [4.5, 5.5], mA: 15, peakmA: 15, signal: "trig_echo", pins: ["TRIG", "ECHO"],
     note: "HC-SR04. Its ECHO pin outputs 5 V: on a 3.3 V board it goes through a 1 kΩ / 2 kΩ divider.",
   },
@@ -248,7 +248,7 @@ export const PARTS: Part[] = [
   },
   {
     id: "temp", name: "Temperature + humidity (DHT22)", category: "sense", icon: "🌡",
-    plain: "Measures how hot and how humid it is.", priceInr: 230, size: [25, 15, 8],
+    plain: "Measures how hot and how humid it is.", priceInr: 230, size: [37, 16, 10],
     rail: "either", volts: [3.3, 6], mA: 2, peakmA: 2, signal: "in", pins: ["DATA"],
     note: "AM2302 module with pull-up. Read at most every 2 seconds.",
     libs: ["DHT sensor library"],
@@ -273,7 +273,7 @@ export const PARTS: Part[] = [
   // move
   {
     id: "servo", name: "Small motor arm (SG90 servo)", category: "move", icon: "⟳",
-    plain: "Turns an arm to a set angle: waving, opening a flap, nodding.", priceInr: 120, size: [23, 12, 29],
+    plain: "Turns an arm to a set angle: waving, opening a flap, nodding.", priceInr: 120, size: [32, 12, 31],
     rail: "5v", volts: [4.5, 6], mA: 100, peakmA: 650, signal: "pwm", pins: ["SIG"],
     note: "Stall current around 650 mA. Put a 470 µF capacitor near it so the brain doesn't reset when it starts.",
     libs: ["ESP32Servo"],

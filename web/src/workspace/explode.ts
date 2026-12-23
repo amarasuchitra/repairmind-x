@@ -10,7 +10,9 @@
 import { BY_ID } from "../build/parts.ts";
 import { short } from "../build/engine.ts";
 import type { Project } from "../build/project.ts";
-import { PRESETS, bbox, buildShell, fit, pack, type Box3, type ShellSpec } from "../sim/shell.ts";
+import { CAD } from "../cad/parts.gen.ts";
+import { layout, type Layout } from "../cad/layout.ts";
+import { PRESETS, type ShellSpec } from "../sim/shell.ts";
 
 export type PieceKind = "shellTop" | "shellBottom" | "board" | "speaker" | "ring" | "led" | "battery" | "motor" | "module";
 
@@ -28,6 +30,12 @@ export interface Piece {
   size: [number, number, number];
   /** which side its label goes: -1 left, 1 right */
   side: -1 | 1;
+  uid?: string;
+  /** how it is turned in the case, degrees about z, and whether it faces the back */
+  turn?: number;
+  flip?: boolean;
+  /** it doesn't go in the case: "out" lives outside on a cable, "left" had no room */
+  away?: "out" | "left";
 }
 
 const KIND: Record<string, PieceKind> = {
@@ -42,22 +50,14 @@ const KIND: Record<string, PieceKind> = {
 export const kindOf = (id: string): PieceKind => KIND[id] ?? "module";
 
 /** How the pieces sit, together and apart, for this project in this body. */
-export function explode(project: Project, spec: ShellSpec, shapeName = ""): { pieces: Piece[]; span: number; radius: number; top: number; bottom: number } {
-  const shell = buildShell(spec, 72);
-  const ids = project.parts.map((p) => p.id).filter((id) => BY_ID[id] && id !== "switch");
-  const boxes: Box3[] = ids.map((id) => ({ name: id, size: BY_ID[id].size }));
-  const f = fit(shell, boxes);
-  const placed = f.ok ? f.placed : pack(boxes, Math.max(40, (bbox(shell.innerProfile).x1 - bbox(shell.innerProfile).x0) * 0.9)).placed;
-  // pack() names each placed box after the input, but reorders by size: match them back by name, one each
-  const left = [...placed];
-  const take = (id: string) => { const i = left.findIndex((p) => p.name === id); return i < 0 ? null : left.splice(i, 1)[0]; };
-
+export function explode(project: Project, spec: ShellSpec, shapeName = "", plan: Layout = layout(project, spec)): { pieces: Piece[]; span: number; radius: number; top: number; bottom: number } {
+  const parts = project.parts.filter((p) => BY_ID[p.id] && p.id !== "switch");
   const radius = Math.max(spec.width, spec.height) / 2;
   const d = spec.depth;
-  const n = ids.length;
-  const gap = Math.max(14, d * 0.55);
+  const n = parts.length;
+  const gap = Math.max(16, d * 0.55);
   // the electronics stack up from just above the bottom half, one level each, biggest at the bottom
-  const order = ids.map((id, i) => ({ id, i, area: BY_ID[id].size[0] * BY_ID[id].size[1] })).sort((a, b) => b.area - a.area);
+  const order = parts.map((p, i) => ({ i, area: BY_ID[p.id].size[0] * BY_ID[p.id].size[1] })).sort((a, b) => b.area - a.area);
   const level = new Map(order.map((o, k) => [o.i, k]));
   const bottomZ = -d * 0.9 - gap * 0.4;
   const firstZ = bottomZ + d * 0.5 + gap * 0.6;
@@ -67,18 +67,24 @@ export function explode(project: Project, spec: ShellSpec, shapeName = ""): { pi
   const pieces: Piece[] = [
     { key: "top", label: `${shape} top`, kind: "shellTop", home: [0, 0, 0], apart: [0, 0, topZ], size: [spec.width, spec.height, d / 2], side: -1 },
   ];
-  ids.forEach((id, i) => {
-    const p = take(id);
-    const part = BY_ID[id];
-    const s = [...part.size].sort((a, b) => b - a) as [number, number, number];
+  let beside = radius + 14;
+  parts.forEach((q, i) => {
+    const part = BY_ID[q.id], m = plan.mounts.find((x) => x.uid === q.uid), cad = CAD[q.id];
     const k = level.get(i) ?? i;
-    const hx = p ? p.x : 0, hy = p ? p.y : 0;
+    let home: [number, number, number];
+    if (m) home = m.pos;
+    else {
+      // outside the case, in a row beside it
+      home = [beside - cad.min[0], 0, -d / 2 - cad.min[2]];
+      beside += cad.max[0] - cad.min[0] + 8;
+    }
     // pulled apart, every part also moves a little toward the middle so the stack reads as one column
     pieces.push({
-      key: `p${i}`, label: short(part), kind: kindOf(id), id,
-      home: [hx, hy, 0], apart: [hx * 0.35, hy * 0.35, firstZ + k * gap],
-      size: p ? [p.w, p.h, p.d] : s,
-      side: k % 2 === 0 ? 1 : -1,
+      key: `p${i}`, uid: q.uid, label: short(part), kind: kindOf(q.id), id: q.id, home,
+      apart: m ? [m.pos[0] * 0.35, m.pos[1] * 0.35, firstZ + k * gap] : [0, 0, firstZ + k * gap],
+      size: [cad.max[0] - cad.min[0], cad.max[1] - cad.min[1], cad.max[2] - cad.min[2]],
+      side: k % 2 === 0 ? 1 : -1, turn: m?.turn ?? 0, flip: m?.flip ?? false,
+      ...(m ? {} : { away: plan.outside.includes(q.uid) ? "out" as const : "left" as const }),
     });
   });
   pieces.push({ key: "bottom", label: `${shape} bottom`, kind: "shellBottom", home: [0, 0, 0], apart: [0, 0, bottomZ], size: [spec.width, spec.height, d / 2], side: 1 });
@@ -116,6 +122,6 @@ export const SAMPLE: Project = {
 };
 
 export const SAMPLE_BODY: { spec: ShellSpec; source: string; keep: boolean; squeeze: number } = {
-  spec: { outline: PRESETS.find((p) => p.id === "star")!.make(), width: 140, height: 136, depth: 50, round: 12, wall: 2.4, material: "petg" },
+  spec: { outline: PRESETS.find((p) => p.id === "star")!.make(), width: 170, height: 165, depth: 50, round: 12, wall: 2.4, material: "petg" },
   source: "star", keep: true, squeeze: 100,
 };

@@ -82,8 +82,8 @@ WHAT YOU DRIVE (actions run in order, in the person's browser)
   structure. It returns equations with units, safety margins and a physics simulation, all checked by the page.
 - rethink_design {note}: send failed checks back to the engineer for a root-cause redesign.
 - open_full_lab {}: open the design lab panel with this design, for every detail.
-- show_step {n}, step_done {n}: the build-along. show_step acts the step out as a 3D hologram of their build, wire by
-  wire; use it when they ask to see how to do something. Build steps are listed under BUILD STEPS.
+- show_step {n, wire}, step_done {n}: the build-along. show_step acts the step out as a 3D hologram of their build, wire by
+  wire; add wire to go straight to one wire of the wiring step. When ON THE BREADBOARD is given, name those exact holes. Use it when they ask to see how to do something. Build steps are listed under BUILD STEPS.
 - show_hologram {device, step}: act out one hands-on step on a 3D hologram of the thing they are fixing, right here in
   the conversation. device: the thing itself, specific ("bicycle wheel", "desk fan"). step: one short English sentence
   that names each part and its movement ("Pull the inner tube out of the tyre"). Call it again for each next step.

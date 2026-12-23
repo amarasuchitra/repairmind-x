@@ -80,7 +80,7 @@ class Coach(Agent):
         if not w:
             return f"There is no wire {number}. The project has {len(self.state.brief.wires)} wires."
         await self._refresh()
-        return (f"Wire {w.n} is on screen: {w.text}. Say it in one sentence, then point_at where it goes "
+        return (f"Wire {w.n} is on screen: {w.text}. {w.how} Say it in one sentence, then point_at where it goes "
                 f"({w.to or 'its end'}).")
 
     @function_tool
@@ -138,7 +138,7 @@ class Coach(Agent):
             await self._refresh()
             nxt = self.state.next_wire()
             return (f"Confirmed on camera: {verdict.observation}. Wire {number} is done. "
-                    + (f"Next is wire {nxt.n}: {nxt.text}." if nxt else "All wires are done: do the short check "
+                    + (f"Next is wire {nxt.n}: {nxt.text}. {nxt.how}".rstrip() if nxt else "All wires are done: do the short check "
                        "with the multimeter before power, then offer to upload the code."))
         if verdict.status == "not_done":
             return (f"Not right yet: {verdict.observation}"
@@ -160,7 +160,7 @@ class Coach(Agent):
             return f"There is no wire {number}."
         await self._refresh()
         nxt = self.state.next_wire()
-        return f"Wire {number} is done. " + (f"Next is wire {nxt.n}: {nxt.text}." if nxt else "All wires are done.")
+        return f"Wire {number} is done. " + (f"Next is wire {nxt.n}: {nxt.text}. {nxt.how}".rstrip() if nxt else "All wires are done.")
 
     @function_tool
     async def undo_wire(self, context: RunContext, number: int) -> str:

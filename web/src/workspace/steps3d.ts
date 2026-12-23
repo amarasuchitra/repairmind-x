@@ -11,7 +11,12 @@ export interface BuildMove {
   step: number;
   /** the wire within the wiring step, 1-based, or 0 */
   wire: number;
+  /** getting the breadboard ready, before the first wire; or which part goes in the case; or, in the test step, which behaviour is being tried. 1-based */
+  sub?: number;
 }
+
+/** How many moves come before the first wire, and how many behaviours there are to try at the end. */
+export interface Extra { prep: number; tries: number; /** moves to put it in its case */ fit?: number }
 
 export interface BuildStage {
   kind: StepKind;
@@ -56,7 +61,8 @@ export function buildStage(report: Report, pieces: Piece[], at: BuildMove): Buil
       const n = Math.min(Math.max(1, at.wire || 1), all.length);
       const ends = (w: Wire) => {
         const c = report.conns[w.n - 1];
-        return { a: pieceFor(pieces, c.from), b: pieceFor(pieces, c.to) };
+        const by = (uid: string | undefined, name: string) => pieces.find((p) => p.uid && p.uid === uid) ?? pieceFor(pieces, name);
+        return { a: by(c.a, c.from), b: by(c.b, c.to) };
       };
       const wires: BuildStage["wires"] = [];
       for (const w of all.slice(0, n)) {
@@ -69,19 +75,30 @@ export function buildStage(report: Report, pieces: Piece[], at: BuildMove): Buil
   }
 }
 
-/** One tap forward or back: through every wire of the wiring step, then on to the next step. */
-export function move(report: Report, at: BuildMove, dir: 1 | -1): BuildMove {
-  const total = report.steps.length;
-  const wires = report.conns.length;
-  const isWire = (n: number) => report.steps[n - 1]?.kind === "wire";
-  if (isWire(at.step)) {
-    const w = (at.wire || 1) + dir;
-    if (w >= 1 && w <= wires) return { step: at.step, wire: w };
-  }
-  const step = at.step + dir;
-  if (step < 1 || step > total) return at;
-  return { step, wire: isWire(step) ? (dir > 0 ? 1 : wires) : 0 };
+/** Every stop on the way through the build, in order. */
+export function moves(report: Report, extra: Extra = { prep: 0, tries: 0 }): BuildMove[] {
+  return report.steps.flatMap((s, i): BuildMove[] => {
+    const step = i + 1;
+    if (s.kind === "wire") return [
+      ...Array.from({ length: extra.prep }, (_, k) => ({ step, wire: 0, sub: k + 1 })),
+      ...report.conns.map((_, k) => ({ step, wire: k + 1 })),
+    ];
+    if (s.kind === "fit" && extra.fit) return Array.from({ length: extra.fit }, (_, k) => ({ step, wire: 0, sub: k + 1 }));
+    if (s.kind === "test") return [...Array.from({ length: extra.tries }, (_, k) => ({ step, wire: 0, sub: k + 1 })), { step, wire: 0 }];
+    return [{ step, wire: 0 }];
+  });
 }
+
+/** One tap forward or back: getting ready, every wire, each behaviour, then on to the next step. */
+export function move(report: Report, at: BuildMove, dir: 1 | -1, extra?: Extra): BuildMove {
+  const all = moves(report, extra);
+  const i = all.findIndex((m) => m.step === at.step && m.wire === at.wire && m.sub === at.sub);
+  const here = i >= 0 ? i : all.findIndex((m) => m.step === at.step);
+  return all[here + dir] ?? at;
+}
+
+/** Where a step begins. */
+export const startOf = (report: Report, step: number, extra?: Extra): BuildMove => moves(report, extra).find((m) => m.step === step) ?? { step, wire: 0 };
 
 /** Wire colours as light: black and brown would vanish on the dark hologram, so they glow grey and copper. */
 export const GLOW: Record<string, string> = {

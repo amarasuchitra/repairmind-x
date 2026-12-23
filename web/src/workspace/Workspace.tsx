@@ -36,8 +36,9 @@ import type { Design } from "../lab/design.ts";
 import { analyze as analyzeDesign, type Finding } from "../lab/analysis.ts";
 import { SimView, runHeadless } from "../lab/SimView.tsx";
 import { readLevel } from "../lab/learn.ts";
+import { caseStl } from "../cad/useCase.ts";
 import {
-  argMap, benchRun, benchSetup, bodyText, catalogText, editProject, forRequest, freshBody, parseMemory, remember,
+  argMap, autoBody, benchRun, benchSetup, bodyText, catalogText, editProject, forRequest, freshBody, parseMemory, remember,
   reportText, assessmentText, shapeBody, stateText, type BenchSetup, type BodySaved, type GuideTurn, type Memory,
   type Said, type ToolCall, type View, VIEWS,
 } from "./tools.ts";
@@ -325,6 +326,8 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   const [tick, setTick] = useState(0);
   const [ready, setReady] = useState<boolean | null>(null);
   const [sampleStep, setSampleStep] = useState(1);
+  /** the wire the assistant asked to show in the wiring step; k counts the asks, so the same wire can be shown again */
+  const [showWire, setShowWire] = useState({ n: 0, k: 0 });
   const [tab, setTab] = useState<"3d" | "spec" | "code" | "tools" | "shop">("3d");
   const [cmdOpen, setCmdOpen] = useState(false);
   const askRef = useRef<HTMLTextAreaElement>(null);
@@ -505,6 +508,8 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
         setHolo(false);
         setMem({ step: n, view: "steps" });
         const s = steps[n - 1];
+        const wire = s.kind === "wire" ? Math.round(Number(a.wire) || 0) : 0;
+        setShowWire((x) => ({ n: wire, k: x.k + 1 }));
         return `Step ${n} of ${steps.length}: ${s.title}. ${s.detail.join(" ")}${s.safety?.length ? ` Safety: ${s.safety.join(" ")}` : ""}`;
       }
       case "show_hologram": {
@@ -639,7 +644,8 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   async function saveFolderNow() {
     setSaveAsked(false);
     const p = w.project ?? SAMPLE;
-    const { root, files } = projectFiles(p, analyze(p), w.project ? w.body : SAMPLE_BODY);
+    const body = w.project ? w.body : SAMPLE_BODY;
+    const { root, files } = projectFiles(p, analyze(p), body, await caseStl(p, body.spec));
     if (canSaveFolder()) { try { await saveToFolder(root, files); return; } catch { /* cancelled: fall back to the zip */ } }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([zip(root, files)], { type: "application/zip" })); a.download = `${root}.zip`;
@@ -989,6 +995,10 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
     { id: "new", label: t("ws.untitled"), run: () => openChat(null, null) },
     { id: "tour", label: t("ws.tour"), run: onTour },
   ];
+  useEffect(() => {
+    const cur = W.current, b = cur.project && autoBody(cur.project, cur.body);
+    if (b) set({ body: b, bodyKey: cur.bodyKey + 1 });
+  }, [w.project?.parts, w.body]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = report ?? SAMPLE_REPORT;
   const flags = live.issues.filter((x) => x.level === "fix" || x.level === "block").length + live.issues.filter((x) => x.level === "warn").length;
   const name = profile && !profile.guest ? profile.name.split(" ")[0] : "";
@@ -998,7 +1008,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
   const stepAt = w.project ? Math.min(Math.max(1, m.step || 1), Math.max(1, steps.length)) : sampleStep;
 
   return (
-    <div className={`ws${panelOpen ? " ws-panel-open" : ""}${wide && panelOpen ? " ws-wide" : ""}${side ? " ws-side-open" : ""}${fixing && !panelOpen ? " ws-fixing" : ""}${home ? " ws-home" : ""}${fresh ? " ws-fresh" : ""}`}
+    <div className={`ws${panelOpen ? " ws-panel-open" : ""}${wide && panelOpen ? " ws-wide" : ""}${side ? " ws-side-open" : ""}${fixing && !panelOpen ? " ws-fixing" : ""}${home ? " ws-home" : ""}${tab === "3d" && !home && !panelOpen && !fixing ? " ws-lesson" : ""}${fresh ? " ws-fresh" : ""}`}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void attach(Array.from(e.dataTransfer.files)); } }}>
 
@@ -1099,7 +1109,7 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
                     {app === "demo" && <div className="ws-call"><Demo /></div>}
                   </Suspense>
                 ) : (
-                  <Stage view={view} world={w} report={report} memory={m} check={check}
+                  <Stage view={view} world={w} showWire={showWire} report={report} memory={m} check={check}
                     onStep={(n) => setMem({ step: n })}
                     onDone={(n) => { setMem({ done: [...new Set([...m.done, n])], step: n + 1 }); void talk(t("gd.didStep", { n })); }}
                     onPhoto={() => setCamera({ what: t("ws.wires.check") })}
@@ -1137,7 +1147,8 @@ export function Workspace({ initialApp = null, appNonce = 0, callNow = null, onT
                 {tab === "3d" && (
                   <Suspense fallback={<div className="xv xv-wait"><span className="lab-spin" aria-hidden /></div>}>
                     <Exploded project={w.project ?? SAMPLE} body={w.project ? w.body : SAMPLE_BODY} sample={!w.project}
-                      report={live} step={stepAt} onStep={(n) => (w.project ? setMem({ step: n }) : setSampleStep(n))}
+                      report={live} step={stepAt} wireAt={showWire} onStep={(n) => (w.project ? setMem({ step: n }) : setSampleStep(n))}
+                      onBody={w.project ? (spec) => set({ body: { ...W.current.body, spec }, bodyKey: W.current.bodyKey + 1 }) : undefined}
                       onAsk={(part) => void talk(w.project ? t("xv.ask", { part }) : t("xv.askSample", { part }))} />
                   </Suspense>
                 )}
@@ -1312,7 +1323,8 @@ async function smallPhoto(file: File): Promise<string> {
 
 // --- the one view beside the conversation -------------------------------------------------------------------------
 
-function Stage({ view, world, report, memory, check, onStep, onDone, onPhoto, onPack, onCsv, onTicks, onSay }: {
+function Stage({ view, world, showWire, report, memory, check, onStep, onDone, onPhoto, onPack, onCsv, onTicks, onSay }: {
+  showWire: { n: number; k: number };
   view: View; world: World; report: Report | null; memory: Memory; check: PhotoCheck | null;
   onStep: (n: number) => void; onDone: (n: number) => void; onPhoto: () => void; onPack: () => void; onCsv: () => void;
   onTicks: (ticks: number[]) => void;
@@ -1401,7 +1413,7 @@ function Stage({ view, world, report, memory, check, onStep, onDone, onPhoto, on
           {p && (
             <div className="gd-step3d">
               <Suspense fallback={<div className="xv xv-wait"><span className="lab-spin" aria-hidden /></div>}>
-                <Exploded project={p} body={world.body} report={report} step={n} onStep={onStep} />
+                <Exploded project={p} body={world.body} report={report} step={n} wireAt={showWire} onStep={onStep} />
               </Suspense>
             </div>
           )}
@@ -1786,7 +1798,7 @@ function CameraCard({ onShow, onCall, onBuild, note }: { onShow: (f: File) => vo
           <div className="ws-cam-off">
             <button className="lab-btn solid bc-start" onClick={onBuild}><i className="bc-live" aria-hidden />{t("bc.start")}</button>
             <button className="lab-btn" onClick={() => { setErr(false); setOn(true); }}>{t("ws.cam.turnOn")}</button>
-            <small>{note || (err ? t("ws.cam.blocked") : t("bc.startHint"))}</small>
+            <small className={note || err ? undefined : "hint"}>{note || (err ? t("ws.cam.blocked") : t("bc.startHint"))}</small>
           </div>
         )}
       </div>
