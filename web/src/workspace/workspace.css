@@ -188,7 +188,8 @@
 .xv.beside { flex-direction: row; }
 .xv.beside .xv-guide { flex: 0 0 clamp(270px, 40%, 420px); margin: 12px 12px 12px 0; max-height: none; }
 .xv.beside .xv-guide-head { flex-direction: column; align-items: stretch; position: sticky; top: -10px; margin: -10px -14px 0; padding: 10px 14px; background: #070f20; z-index: 1; }
-.xv.beside .xv-guide-nav { justify-content: space-between; }
+.xv.beside .xv-guide-nav { flex-wrap: wrap; justify-content: space-between; }
+.xv.beside .xv-guide-nav .go { margin-inline-start: auto; }
 .xv.beside .xv-lesson, .xv.beside .xv-flow { grid-template-columns: minmax(0, 1fr); }
 .xv.beside .xv-tools { right: auto; left: 12px; top: auto; bottom: 12px; }
 .xv.beside .xv-tools button span { display: none; }
@@ -232,7 +233,7 @@
 .xv-data-files a { color: var(--ws-accent); }
 .xv-data-files button, .xv-data-left button { padding: 5px 9px; border-radius: 8px; border: 1px solid var(--ws-line-hi); background: rgba(255, 255, 255, 0.05); color: var(--ws-ink); font-size: 0.78rem; }
 .xv-data-left { padding: 6px 10px; border-radius: 9px; border: 1px solid #ffb347; margin-bottom: 8px; }
-@media (max-width: 760px) { .ws-lesson:not(.ws-home) .ws-stage { height: 84dvh; } .xv:has(.xv-guide) .xv-name { display: none; } .xv-guide { gap: 8px; padding: 9px 11px; max-height: 58%; } .xv-guide-head { flex-direction: column; align-items: stretch; gap: 8px; } .xv-guide-nav { justify-content: space-between; } .xv-lesson, .xv-flow { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .ws-lesson:not(.ws-home) .ws-stage { height: 84dvh; } .xv:has(.xv-guide) .xv-name { display: none; } .xv-guide { gap: 8px; padding: 9px 11px; max-height: 58%; } .xv-guide-head { flex-direction: column; align-items: stretch; gap: 8px; } .xv-guide-nav { flex-wrap: wrap; justify-content: space-between; } .xv-lesson, .xv-flow { grid-template-columns: minmax(0, 1fr); } }
 .xv-wait { display: grid; place-items: center; }
 .xv-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; z-index: 2; }
 .xv-tools button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 10px; background: rgba(8, 16, 34, 0.78); color: #c4d2ea; border: 1px solid var(--ws-line-hi); font-size: 0.8rem; backdrop-filter: blur(6px); }

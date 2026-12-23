@@ -142,6 +142,7 @@ test("every move of every project is taught: what to do, why, and how to check i
     for (const l of all) {
       assert.ok(l.title && l.do.length && l.do.every((d) => d.length > 5) && l.why.length > 20 && l.check.length > 10, `${name}: ${l.title}`);
       assert.doesNotMatch(JSON.stringify(l), /undefined|NaN|null/, `${name}: ${l.title}`);
+      assert.doesNotMatch([l.title, ...l.do, l.why, l.check, l.watch ?? ""].join(" | "), /\b(leg|pin|pad|wire|hole|rail|the|a|to|on|in|of|and) \1\b/i, `${name}: a word said twice`);
     }
   }
 });

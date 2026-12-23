@@ -202,7 +202,7 @@ function layout(project: Project, report: Report, boardUid: string, bb: Breadboa
   const label = (uid: string) => { const p = project.parts.find((q) => q.uid === uid); return p ? short(BY_ID[p.id]) : ""; };
   const onPart = (e: End): Spot => {
     const pl = byUid.get(e.uid)!;
-    return { text: `${JOIN_TEXT[e.cad.join]} ${e.pin} on the ${label(e.uid)}`, at: placeAt(e.cad.at, pl), dir: turned(e.cad.dir, pl.turn), net: `${e.uid}.${e.pin}`, kind: e.cad.join };
+    return { text: `${pinName(e.cad.join, e.pin)} on the ${label(e.uid)}`, at: placeAt(e.cad.at, pl), dir: turned(e.cad.dir, pl.turn), net: `${e.uid}.${e.pin}`, kind: e.cad.join };
   };
   /** where a wire for this board pin goes: a rail for power, the pin's own row when the board is seated, else the pin */
   const toBoard = (e: End, kind: string, x: number): Spot => {
@@ -286,3 +286,5 @@ function layout(project: Project, report: Report, boardUid: string, bb: Breadboa
 const JOIN_TEXT: Record<Join, string> = {
   pin: "the pin marked", solder: "the pad marked", lead: "the wire", leg: "leg", plug: "the plug's",
 };
+/** The place on a part, in words; some legs are already called "leg 1". */
+const pinName = (join: Join, pin: string) => (join === "leg" && pin.startsWith("leg ") ? pin : `${JOIN_TEXT[join]} ${pin}`);

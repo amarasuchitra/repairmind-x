@@ -81,7 +81,8 @@ const PREP: Record<NonNullable<BenchMove["prep"]>, (b: Bench, r: Report) => Less
 function whyWire(id: string, pin: string, kind: string, via: string | undefined, logic: number): string {
   if (via === "on/off switch") return "The switch sits in the + wire, so when it is off nothing gets any current at all.";
   if (via === "330 Ω resistor") return "The data changes 800,000 times a second. The resistor takes the edge off each pulse, so it can't ring and damage the first LED.";
-  if (via === "220 Ω resistor") return `An LED doesn't limit its own current. The resistor holds it to about ${logic === 5 ? "14" : "6"} mA, safe for both the LED and the pin.`;
+  if (via === "220 Ω resistor") return "An LED doesn't limit its own current. The resistor does, so it stays safe for both the LED and the pin: "
+    + (logic === 5 ? "about 14 mA through a red one, about 9 mA through a white or blue one." : "about 6 mA through a red one. A white or blue one needs almost all of the 3.3 V for itself, so it only glows softly here.");
   if (via === "1 kΩ resistor") return "The player's RX works at 3.3 V. The resistor limits the current from the board's pin and removes the hum you would hear in the speaker.";
   if (via?.startsWith("divider")) return "ECHO answers at 5 V but the ESP32 takes 3.3 V. Two resistors share the voltage: 5 V × 2 ÷ (1 + 2) = 3.3 V.";
   if (via?.startsWith("10 kΩ")) return "The board reads voltage, not resistance. The sensor and the 10 kΩ resistor share the supply between them, so the voltage at the pin follows the light.";
